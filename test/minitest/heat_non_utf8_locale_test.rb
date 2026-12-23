@@ -31,6 +31,12 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
       end
 
       def test_plain_failure = assert_equal(1, 2)
+
+      def test_failure_then_teardown_error = flunk('assertion naïve')
+
+      def teardown
+        raise 'teardown naïve' if name == 'test_failure_then_teardown_error'
+      end
     end
   RUBY
 
@@ -40,16 +46,24 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
 
     assert_equal 1, status.exitstatus, stderr
     refute_includes stderr, 'Sorry'
-    assert_equal %w[error failure failure], issues.map { |issue| issue.fetch('type') }.sort
+    assert_equal %w[broken error failure failure], issues.map { |issue| issue.fetch('type') }.sort
     assert(issues.any? { |issue| issue.fetch('message').include?('file contained café') }, stdout)
     assert(issues.any? { |issue| issue.fetch('message').start_with?('ArgumentError: naïve failure') }, stdout)
+  end
+
+  def test_json_output_reports_every_failure_of_one_test
+    stdout, = run_suite('--heat-json')
+    issue = JSON.parse(stdout).fetch('issues').find { |entry| entry.fetch('type') == 'broken' }
+
+    assert_includes issue.fetch('message'), 'RuntimeError: teardown naïve'
+    assert_equal(['assertion naïve'], issue.fetch('additional_failures').map { |failure| failure.fetch('message') })
   end
 
   def test_json_output_reports_locations_relative_to_the_project
     stdout, = run_suite('--heat-json')
     files = JSON.parse(stdout).fetch('issues').map { |issue| issue.fetch('failure_location').fetch('file') }
 
-    assert_equal %w[encoding_scenario_test.rb encoding_scenario_test.rb thing.rb], files.sort, stdout
+    assert_equal [*['encoding_scenario_test.rb'] * 3, 'thing.rb'], files.sort, stdout
   end
 
   def test_text_output_displays_every_issue
@@ -60,6 +74,8 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
     assert_includes stdout, 'file contained café'
     assert_includes stdout, 'ArgumentError: naïve failure'
     assert_includes stdout, 'Expected: 1'
+    assert_includes stdout, 'RuntimeError: teardown naïve'
+    assert_includes stdout, 'assertion naïve'
   end
 
   private

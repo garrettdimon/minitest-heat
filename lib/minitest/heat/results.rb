@@ -28,6 +28,7 @@ module Minitest
 
         # ...otherwise update the heat map
         update_heat_map(issue)
+        issue.additional_failures.each { |failure| update_heat_map(failure) unless failure.skipped? }
       end
 
       def update_heat_map(issue)

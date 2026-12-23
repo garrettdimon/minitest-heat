@@ -118,10 +118,31 @@ The JSON output includes:
 - **heat_map** - files with issues, sorted by severity weight
 - **issues** - detailed issue data with locations and messages
 
-Example usage:
+A test can fail more than once, such as when an assertion fails and then `teardown` raises. It's still one issue. The most serious failure comes first (an error, then a failed assertion, then a skip), and the rest are in `additional_failures`, which is empty for most tests. An error whose message can't be read comes after the failed assertions. Shortened here:
+
+```json
+{
+  "type": "broken",
+  "test_class": "OrderTest",
+  "test_name": "test_total",
+  "message": "RuntimeError: couldn't remove the upload\n    test/order_test.rb:9:in 'OrderTest#teardown'",
+  "failure_location": { "file": "test/order_test.rb", "line": 9 },
+  "additional_failures": [
+    {
+      "type": "failure",
+      "message": "Expected: 20\n  Actual: 15",
+      "failure_location": { "file": "test/order_test.rb", "line": 14 }
+    }
+  ]
+}
+```
+
+Each error or failed assertion counts in the heat map, so one test can add several lines to it.
+
+To save the JSON, redirect standard output. Heat reports its own problems, such as a result it couldn't record, on standard error:
+
 ```bash
-# Capture JSON output (stderr has progress, stdout has JSON)
-bundle exec rake test TESTOPTS="--heat-json" 2>/dev/null > results.json
+bundle exec rake test TESTOPTS="--heat-json" > results.json
 ```
 
 ## Development
