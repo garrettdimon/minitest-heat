@@ -68,4 +68,28 @@ class Minitest::HeatReporterTest < Minitest::Test
     # Text output doesn't start with JSON brace
     refute output.strip.start_with?('{')
   end
+
+  def test_starts_with_the_seed
+    Minitest::HeatReporter.new(@io, seed: 12_345).start
+
+    assert_equal "\n--seed=12345\n\n", @io.string
+  end
+
+  def test_starts_without_a_seed_line_when_there_is_no_seed
+    @reporter.start
+
+    assert_equal "\n\n", @io.string
+  end
+
+  def test_json_has_the_seed
+    Minitest::HeatReporter.new(@io, heat_json: true, seed: 12_345).tap(&:start).report
+
+    assert_equal 12_345, JSON.parse(@io.string).fetch('seed')
+  end
+
+  def test_json_seed_is_null_when_there_is_no_seed
+    Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start).report
+
+    assert_nil JSON.parse(@io.string).fetch('seed')
+  end
 end

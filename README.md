@@ -64,6 +64,17 @@ After listing individual issues, the heat map shows where problems are concentra
 
 The heat map helps you spot patterns. A single file with many issues often points to a deeper problem worth investigating rather than fixing issues one by one.
 
+## Repeating a Run
+
+Each run starts with its random seed, such as `--seed=12345`. When a failure depends on the order tests run in, use that seed to repeat the order:
+
+```bash
+bundle exec rake test TESTOPTS="--seed=12345"
+bin/rails test --seed=12345
+```
+
+With rake, keep the equals sign. Rake treats a separate number as the name of a file.
+
 ## Configuration
 
 Minitest Heat provides configurable thresholds for identifying slow tests. By default, tests over 1.0s are considered "slow" and tests over 3.0s are "painfully slow."
@@ -113,6 +124,7 @@ bundle exec rake test TESTOPTS="--heat-json"
 ```
 
 The JSON output includes:
+- **seed** - the random seed, for repeating the run's order
 - **statistics** - counts by issue type (errors, failures, skipped, slow, etc.)
 - **timing** - total time, tests/second, assertions/second
 - **heat_map** - files with issues, sorted by severity weight

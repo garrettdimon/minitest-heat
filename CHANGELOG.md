@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- Show the run's random seed so a failure that depends on test order can be repeated. Text output starts with a line such as `--seed=12345`, and JSON includes `seed`.
 - JSON issues include `additional_failures`, a list of the test's other failures, each with its `type`, `message` and `failure_location`. It's empty when a test failed only once.
 
 ### Fixed
