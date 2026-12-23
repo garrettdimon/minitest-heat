@@ -61,7 +61,10 @@ module Minitest
     # About to start running a test. With `--verbose`, its name shows right away so it's clear which
     # test is running when one hangs.
     def prerecord(klass, name)
-      output.test_name(klass.name, name) if verbose?
+      return unless verbose?
+
+      @announced = [klass.name, name]
+      output.test_name(*@announced)
     end
 
     # Records a result, and then stops the run if it failed and Rails' `--fail-fast` is on.
@@ -94,9 +97,7 @@ module Minitest
       # Show the marker (skip for JSON output)
       return if json_output?
 
-      output.execution_time(issue.execution_time) if verbose?
-      output.marker(issue.type)
-      output.newline if verbose?
+      verbose? ? verbose_marker(issue) : output.marker(issue.type)
     rescue StandardError => e
       @recording_error = true
       display_exception_guidance(e)
@@ -137,6 +138,17 @@ module Minitest
     private
 
     def verbose? = options[:verbose] && !json_output?
+
+    # Rails 7.1 and older don't announce the tests that ran in parallel processes, and tests in
+    # threads finish out of order. Either way, the name is needed next to the result.
+    def verbose_marker(issue)
+      name = [issue.test_class, issue.test_identifier]
+
+      output.test_name(*name) unless @announced == name
+      output.execution_time(issue.execution_time)
+      output.marker(issue.type)
+      output.newline
+    end
 
     # Doesn't use the issue because the run also has to stop when Heat couldn't record it
     def problem?(result)

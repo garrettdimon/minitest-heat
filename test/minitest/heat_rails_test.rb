@@ -75,6 +75,11 @@ class Minitest::HeatRailsTest < Minitest::Test
     assert_match(/^RailsReporterTest#test_1_passes = 0\.\d\d s = ·\nRailsReporterTest#test_2_failure = 0\.\d\d s = F\n/, stdout)
   end
 
+  def test_verbose_shows_why_a_test_was_skipped
+    assert_includes run_fixture('skip', '--verbose').first, "\nnot ready\n"
+    refute_includes run_fixture('skip').first, "\nnot ready\n"
+  end
+
   private
 
   def run_fixture(scenario, *, env: {})

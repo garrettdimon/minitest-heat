@@ -104,6 +104,22 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute reporter.passed?
   end
 
+  def test_verbose_names_a_test_that_was_not_announced
+    reporter = Minitest::HeatReporter.new(@io, verbose: true)
+    result = Minitest::Result.from(self.class.new('test_in_another_process'))
+    result.time = 0.0
+    result.source_location = [__FILE__, 1]
+
+    reporter.prerecord(self.class, 'test_in_a_thread')
+    reporter.record(result)
+    reporter.prerecord(self.class, 'test_in_another_process')
+    reporter.record(result)
+
+    name = "#{self.class.name}#test_in_another_process = "
+    assert_equal ["#{self.class.name}#test_in_a_thread = #{name}0.00 s = ·", "#{name}0.00 s = ·"],
+                 @io.string.gsub(/\e\[[0-9;]*m/, '').lines(chomp: true)
+  end
+
   private
 
   def unfinished_result
