@@ -8,6 +8,7 @@ module Minitest
 
       def initialize
         @issues = []
+        @problems = false
         @heat_map = Heat::Map.new
       end
 
@@ -16,6 +17,9 @@ module Minitest
       #
       # @return [type] [description]
       def record(issue)
+        # Comes first so that an interrupt right after it can't make a failing run pass
+        @problems = true if %i[error broken failure].include?(issue.type)
+
         # Record everything—even if it's a success
         @issues.push(issue)
 
@@ -48,9 +52,9 @@ module Minitest
         @heat_map.add(pathname, line_number, issue.type, backtrace: backtrace)
       end
 
-      def problems?
-        errors.any? || brokens.any? || failures.any?
-      end
+      # Minitest also asks this partway through a run, such as when someone presses Ctrl-T. The
+      #   lists below can't answer it because they're only filled once.
+      def problems? = @problems
 
       def errors
         @errors ||= select_issues(:error)

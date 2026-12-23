@@ -56,6 +56,16 @@ class Minitest::Heat::ResultsTest < Minitest::Test
     assert @results.problems?
   end
 
+  # Minitest asks whether the run has passed so far when someone presses Ctrl-T
+  def test_counts_problems_recorded_after_a_check
+    refute @results.problems?
+
+    @results.record(build_issue(passed: false))
+
+    assert @results.problems?
+    assert_equal 1, @results.statistics[:failures]
+  end
+
   def test_problems_returns_false_when_only_successes
     @results.record(build_issue(passed: true, execution_time: 0.0))
 
