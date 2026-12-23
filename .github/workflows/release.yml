@@ -33,7 +33,7 @@ jobs:
       id: release
       run: |
         version="${GITHUB_REF_NAME#v}"
-        gem_version=$(sed -n "s/.*VERSION = '\(.*\)'.*/\1/p" lib/minitest/heat/version.rb)
+        gem_version=$(ruby -r./lib/minitest/heat/version -e "puts Minitest::Heat::VERSION")
         if [ "$version" != "$gem_version" ]; then
           echo "::error::The tag is v$version, but version.rb says $gem_version."
           exit 1
@@ -47,7 +47,7 @@ jobs:
           }
           found { print }
         ' CHANGELOG.md)
-        if ! grep -q '^[^#[:space:]]' <<< "$notes"; then
+        if ! grep -q '^[[:space:]]*[^#[:space:]]' <<< "$notes"; then
           echo "::error::CHANGELOG.md lists no changes for $version."
           exit 1
         fi
