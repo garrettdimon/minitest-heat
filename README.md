@@ -171,7 +171,8 @@ CI=true bundle exec rake test
 Use `~> 5.0` for the latest Minitest 5, or `= 5.22.3` / `= 6.0.0` for the supported
 boundaries. These commands update that checkout's lockfile; do not commit those
 version-selection changes. CI tests the latest 5.x and 6.x on Ruby 3.2–4.0 and both
-Minitest boundaries on Ruby 3.2. All compatibility jobs must pass before release.
+Minitest boundaries on Ruby 3.2. All of those jobs must pass before release. CI also
+tries the Ruby 4.1 preview, where a failure doesn't block a release.
 
 ## Contributing
 Bug reports and pull requests are welcome on GitHub at https://github.com/garrettdimon/minitest-heat. This project is intended to be a safe, welcoming space for collaboration, and contributors are expected to adhere to the [code of conduct](https://github.com/[USERNAME]/minitest-heat/blob/master/CODE_OF_CONDUCT.md).

@@ -15,7 +15,7 @@ jobs:
     name: Security
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Set up Ruby
       uses: ruby/setup-ruby@v1
       with:
@@ -38,18 +38,33 @@ jobs:
           minitest: '= 5.22.3'
         - ruby: '3.2'
           minitest: '= 6.0.0'
+        # Ruby 4.1 is a preview, so a failure shows but doesn't block a merge. It uses
+        # the Bundler that comes with Ruby because 2.7.2 can't run on it. Once 4.1.0 is
+        # out, add '4.1' to the ruby lists here and in required-tests, and replace these
+        # two entries with one that has only `ruby: '4.1'` and `bundler: default`.
+        - ruby: '4.1'
+          minitest: '~> 5.0'
+          preview: true
+          bundler: default
+        - ruby: '4.1'
+          minitest: '~> 6.0'
+          preview: true
+          bundler: default
+    continue-on-error: ${{ matrix.preview || false }}
+    timeout-minutes: 10
     env:
       MINITEST_VERSION: ${{ matrix.minitest }}
       BUNDLE_FROZEN: 'false'
       BUNDLE_DEPLOYMENT: 'false'
+      BUNDLE_WITHOUT: tools
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Set up Ruby
       uses: ruby/setup-ruby@v1
       with:
         ruby-version: ${{ matrix.ruby }}
-        bundler: '2.7.2'
+        bundler: ${{ matrix.bundler || '2.7.2' }}
         bundler-cache: false
     - name: Resolve selected Minitest
       run: |
@@ -57,7 +72,8 @@ jobs:
         bundle install
     - name: Verify selected Minitest
       run: |
-        bundle exec ruby -rminitest -e '
+        bundle exec ruby -e '
+          require "minitest"
           version = Gem.loaded_specs.fetch("minitest").version
           abort "Wrong Minitest: #{version}" unless Gem::Requirement.new(ENV.fetch("MINITEST_VERSION")).satisfied_by?(version)
           puts "Ruby #{RUBY_VERSION}, Minitest #{version}"
@@ -78,14 +94,14 @@ jobs:
     env:
       TEST_RESULT: ${{ needs.test.result }}
     steps:
-    - name: Require the complete compatibility matrix to pass
+    - name: Require every supported combination to pass
       run: test "$TEST_RESULT" = success
 
   changelog:
     name: Changelog
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Validate changelog format
       run: |
         # Check [Unreleased] section exists
@@ -108,7 +124,7 @@ jobs:
     name: Version
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Set up Ruby
       uses: ruby/setup-ruby@v1
       with:
