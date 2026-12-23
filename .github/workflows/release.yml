@@ -8,6 +8,9 @@ on:
 jobs:
   validate:
     name: Validate
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      notes: ${{ steps.release.outputs.notes }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -26,6 +29,35 @@ jobs:
           exit 1
         fi
         echo "Tag points to commit on main branch"
+    - name: Verify version and changelog match the tag
+      id: release
+      run: |
+        version="${GITHUB_REF_NAME#v}"
+        gem_version=$(sed -n "s/.*VERSION = '\(.*\)'.*/\1/p" lib/minitest/heat/version.rb)
+        if [ "$version" != "$gem_version" ]; then
+          echo "::error::The tag is v$version, but version.rb says $gem_version."
+          exit 1
+        fi
+
+        notes=$(awk -v heading="## [$version]" '
+          /^## \[/ {
+            if (found) exit
+            if (index($0, heading) == 1) found=1
+            next
+          }
+          found { print }
+        ' CHANGELOG.md)
+        if ! grep -q '^[^#[:space:]]' <<< "$notes"; then
+          echo "::error::CHANGELOG.md lists no changes for $version."
+          exit 1
+        fi
+
+        {
+          echo "version=$version"
+          echo "notes<<END_OF_NOTES"
+          echo "$notes"
+          echo "END_OF_NOTES"
+        } >> "$GITHUB_OUTPUT"
     - name: Verify CI passed on the tagged commit
       env:
         GH_TOKEN: ${{ github.token }}
@@ -74,54 +106,30 @@ jobs:
 
   github-release:
     name: GitHub Release
-    needs: publish
+    needs: [validate, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-    - uses: actions/checkout@v7
-    - name: Extract version from tag
-      id: version
-      run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
-    - name: Extract changelog for version
-      id: changelog
-      run: |
-        # Extract the section for this version from CHANGELOG.md
-        version="${{ steps.version.outputs.version }}"
-        changelog=$(awk -v ver="$version" '
-          /^## \[/ {
-            if (found) exit
-            if ($0 ~ "\\[" ver "\\]") found=1
-            next
-          }
-          found { print }
-        ' CHANGELOG.md)
-
-        # Handle multi-line output
-        {
-          echo "content<<EOF"
-          echo "$changelog"
-          echo "EOF"
-        } >> $GITHUB_OUTPUT
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v3
       with:
-        name: v${{ steps.version.outputs.version }}
+        name: v${{ needs.validate.outputs.version }}
         body: |
           ## Changes
 
-          ${{ steps.changelog.outputs.content }}
+          ${{ needs.validate.outputs.notes }}
 
           ## Installation
 
           ```bash
-          gem install minitest-heat -v ${{ steps.version.outputs.version }}
+          gem install minitest-heat -v ${{ needs.validate.outputs.version }}
           ```
 
           Or add to your Gemfile:
 
           ```ruby
-          gem 'minitest-heat', '~> ${{ steps.version.outputs.version }}'
+          gem 'minitest-heat', '~> ${{ needs.validate.outputs.version }}'
           ```
         draft: false
         prerelease: false
