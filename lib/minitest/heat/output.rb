@@ -75,6 +75,13 @@ module Minitest
         exception_guidance(message, e)
       end
 
+      # Shows the seed as an option that repeats the run's order. The equals sign is necessary
+      #   because rake treats a separate number in `TESTOPTS` as the name of a file.
+      def seed(number)
+        print_token [:muted, "--seed=#{number}"]
+        newline
+      end
+
       def marker(issue_type)
         print_token Minitest::Heat::Output::Marker.new(issue_type).token
       end

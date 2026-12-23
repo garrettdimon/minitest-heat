@@ -49,10 +49,11 @@ module Minitest
     def start
       timer.start!
 
-      # A couple of blank lines to create some breathing room (skip for JSON output)
       return if json_output?
 
+      # The seed comes first so it's still there when a run hangs or gets killed
       output.newline
+      output.seed(options[:seed]) if options[:seed]
       output.newline
     end
 
@@ -130,6 +131,7 @@ module Minitest
         version: '1.0',
         status: passed? ? 'passed' : 'failed',
         timestamp: Time.now.iso8601,
+        seed: options[:seed],
         statistics: results.statistics,
         timing: timer.to_h,
         heat_map: results.heat_map.to_h,
