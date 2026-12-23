@@ -38,9 +38,10 @@ jobs:
           minitest: '= 5.22.3'
         - ruby: '3.2'
           minitest: '= 6.0.0'
-        # Ruby 4.1 is a preview, so a failure shows but doesn't block a merge. Once
-        # 4.1.0 is out, move it to the ruby lists here and in required-tests.
-        # Bundler 2.7.2 can't run on it, so it uses the Bundler that comes with Ruby.
+        # Ruby 4.1 is a preview, so a failure shows but doesn't block a merge. It uses
+        # the Bundler that comes with Ruby because 2.7.2 can't run on it. Once 4.1.0 is
+        # out, add '4.1' to the ruby lists here and in required-tests, and replace these
+        # two entries with one that has only `ruby: '4.1'` and `bundler: default`.
         - ruby: '4.1'
           minitest: '~> 5.0'
           preview: true
@@ -91,7 +92,7 @@ jobs:
     env:
       TEST_RESULT: ${{ needs.test.result }}
     steps:
-    - name: Require the complete compatibility matrix to pass
+    - name: Require every supported combination to pass
       run: test "$TEST_RESULT" = success
 
   changelog:
