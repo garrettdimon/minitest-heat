@@ -64,7 +64,7 @@ module Minitest
           [
             headline_tokens,
             test_location_tokens,
-            *(@verbose ? [summary_tokens] : []),
+            *([summary_tokens] if @verbose),
             *rerun_tokens,
             newline_tokens
           ]

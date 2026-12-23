@@ -108,19 +108,19 @@ class Minitest::HeatReporterTest < Minitest::Test
   def test_verbose_names_every_result
     reporter = Minitest::HeatReporter.new(@io, verbose: true)
     reporter.prerecord(self.class, 'test_first')
-    %w[test_second test_first].each { |name| reporter.record(passing_result(name)) }
+    %w[test_second test_first].each { |name| reporter.record(build_result(name, time: 0.0)) }
     reporter.prerecord(self.class, 'test_third')
-    reporter.record(passing_result('test_third'))
+    reporter.record(build_result('test_third', time: 0.0))
 
     assert_equal ['test_first = test_second = 0.00 s = ·', 'test_first = 0.00 s = ·', 'test_third = 0.00 s = ·'],
-                 @io.string.gsub(/\e\[[0-9;]*m|#{self.class.name}#/, '').lines(chomp: true)
+                 @io.string.gsub("#{self.class.name}#", '').lines(chomp: true)
   end
 
   private
 
-  def passing_result(name)
+  def build_result(name, time: nil)
     result = Minitest::Result.from(self.class.new(name))
-    result.time = 0.0
+    result.time = time
     result.source_location = [__FILE__, 1]
     result
   end
@@ -128,8 +128,7 @@ class Minitest::HeatReporterTest < Minitest::Test
   def unfinished_result
     error = RuntimeError.new('result not reported')
     error.set_backtrace([''])
-    result = Minitest::Result.from(self.class.new('test_from_a_crashed_process'))
-    result.source_location = [__FILE__, 1]
+    result = build_result('test_from_a_crashed_process')
     result.failures << Minitest::UnexpectedError.new(error)
     result
   end
