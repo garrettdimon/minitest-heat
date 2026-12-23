@@ -18,10 +18,16 @@ module Minitest
     reporter.reporters.reject! do |reporter|
       # Minitest Heat acts as a unified Progress *and* Summary reporter. Using other reporters of
       # those types in conjunction with it creates some overly-verbose output
-      reporter.is_a?(ProgressReporter) || reporter.is_a?(SummaryReporter)
+      reporter.is_a?(ProgressReporter) || reporter.is_a?(SummaryReporter) || rails_reporter?(reporter)
     end
 
     # Hook up Reviewer
     self.reporter.reporters << HeatReporter.new(io, options)
   end
+
+  # Rails swaps Minitest's progress reporter for its own, which also prints each failure
+  def self.rails_reporter?(reporter)
+    defined?(::Rails::TestUnitReporter) && reporter.is_a?(::Rails::TestUnitReporter)
+  end
+  private_class_method :rails_reporter?
 end

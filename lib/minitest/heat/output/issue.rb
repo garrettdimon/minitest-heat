@@ -7,9 +7,13 @@ module Minitest
       class Issue
         attr_accessor :issue, :locations
 
-        def initialize(issue, verbose: false)
+        # @param issue [Heat::Issue] the issue to show
+        # @param verbose [Boolean] true to show all of an exception's message
+        # @param rerun_command [String, nil] the command that runs a test when it's given a location
+        def initialize(issue, verbose: false, rerun_command: nil)
           @issue = issue
           @verbose = verbose
+          @rerun_command = rerun_command
           @locations = issue.locations
         end
 
@@ -40,6 +44,7 @@ module Minitest
             summary_tokens,
             *backtrace_tokens,
             *additional_failures_tokens,
+            *rerun_tokens,
             newline_tokens
           ]
         end
@@ -50,6 +55,7 @@ module Minitest
             test_location_tokens,
             summary_tokens,
             *additional_failures_tokens,
+            *rerun_tokens,
             newline_tokens
           ]
         end
@@ -58,6 +64,7 @@ module Minitest
           [
             headline_tokens,
             test_location_tokens,
+            *rerun_tokens,
             newline_tokens
           ]
         end
@@ -74,6 +81,12 @@ module Minitest
         #   doesn't flood the output
         def additional_failures_tokens
           issue.additional_failures.flat_map { |failure| self.class.new(failure, verbose: @verbose).attached_tokens }
+        end
+
+        def rerun_tokens
+          return [] unless @rerun_command
+
+          [[[:muted, "#{@rerun_command} #{locations.test_definition.short}"]]]
         end
 
         def headline_tokens

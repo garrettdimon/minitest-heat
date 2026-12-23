@@ -92,4 +92,26 @@ class Minitest::HeatReporterTest < Minitest::Test
 
     assert_nil JSON.parse(@io.string).fetch('seed')
   end
+
+  # Rails records these after the run ends, so raising would lose the report
+  def test_fail_fast_does_not_stop_for_a_test_from_a_crashed_process
+    reporter = Minitest::HeatReporter.new(@io, fail_fast: true)
+    reporter.start
+    reporter.record(unfinished_result)
+    reporter.report
+
+    assert_includes @io.string, 'result not reported'
+    refute reporter.passed?
+  end
+
+  private
+
+  def unfinished_result
+    error = RuntimeError.new('result not reported')
+    error.set_backtrace([''])
+    result = Minitest::Result.from(self.class.new('test_from_a_crashed_process'))
+    result.source_location = [__FILE__, 1]
+    result.failures << Minitest::UnexpectedError.new(error)
+    result
+  end
 end

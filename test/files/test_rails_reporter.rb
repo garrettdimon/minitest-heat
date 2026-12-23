@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+require_relative '../support/heat_activation'
+
+module Rails
+  # Stands in for the parts of Rails' reporter that Heat replaces: it prints each failure as it
+  # happens, and stops the run for `--fail-fast`.
+  class TestUnitReporter < Minitest::StatisticsReporter
+    def self.executable = 'bin/rails test'
+
+    def record(result)
+      super
+      io.puts "Rails printed: #{result.failure}" if result.failure
+      raise Interrupt if options[:fail_fast] && result.failure && !result.skipped?
+    end
+  end
+end
+
+module Minitest
+  def self.plugin_stand_in_options(opts, options)
+    opts.on('--fail-fast') { options[:fail_fast] = true }
+  end
+
+  def self.plugin_stand_in_init(options)
+    reporter.reporters.reject! { |reporter| reporter.is_a?(ProgressReporter) }
+    reporter << ::Rails::TestUnitReporter.new(options[:io], options)
+  end
+
+  # Minitest 5 only looks for plugins, such as Heat, while this list is empty
+  load_plugins if VERSION.to_i < 6
+  extensions.unshift('stand_in')
+end
+
+# Run only in a subprocess, with the scenarios selected by --name.
+class RailsReporterTest < Minitest::Test
+  # An exception whose message raises can't be recorded
+  class UnprintableError < StandardError
+    def message = raise('no message')
+  end
+
+  parallelize_me! if ENV['HEAT_TEST_THREADS']
+
+  # Minitest 6 renamed `test_order`
+  def self.run_order = :sorted
+  def self.test_order = run_order
+
+  # Gives Minitest time to hand out every test and wait for the threads
+  def setup
+    sleep 0.05 if ENV['HEAT_TEST_THREADS']
+  end
+
+  def teardown
+    raise 'teardown broke' if name.end_with?('skip_then_error')
+
+    assert_equal 1, 2 if name.end_with?('skip_then_assertion')
+  end
+
+  def test_1_passes = assert(true)
+  def test_2_failure = assert_equal(1, 2)
+  def test_2_skip = skip('not ready')
+  def test_2_skip_then_assertion = skip('not ready')
+  def test_2_skip_then_error = skip('not ready')
+  def test_2_unprintable = raise(UnprintableError)
+  def test_3_last = assert(true)
+end

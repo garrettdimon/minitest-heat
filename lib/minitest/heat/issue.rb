@@ -81,7 +81,8 @@ module Minitest
           test_location: result.source_location,
           test_class: result.klass,
           test_identifier: result.name,
-          execution_time: result.time,
+          # A test has no time when it never ran, as in a parallel Rails process that crashed
+          execution_time: result.time || 0.0,
           passed: failure.nil?,
           error: error,
           skipped: failure.is_a?(Minitest::Skip),
