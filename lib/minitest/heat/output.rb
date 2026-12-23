@@ -26,7 +26,8 @@ module Minitest
 
       attr_reader :stream
 
-      def initialize(stream = $stdout)
+      def initialize(stream = $stdout, verbose: false)
+        @verbose = verbose
         @stream = stream.tap do |str|
           # If the IO channel supports flushing the output immediately, then ensure it's enabled
           str.sync = str.respond_to?(:sync=)
@@ -69,7 +70,7 @@ module Minitest
       end
 
       def issue_details(issue)
-        print_tokens Minitest::Heat::Output::Issue.new(issue).tokens
+        print_tokens Minitest::Heat::Output::Issue.new(issue, verbose: @verbose).tokens
       rescue StandardError => e
         message = "Sorry, but Minitest Heat couldn't display output for a specific failure."
         exception_guidance(message, e)

@@ -42,7 +42,7 @@ module Minitest
 
       @timer =    Heat::Timer.new
       @results =  Heat::Results.new
-      @output =   Heat::Output.new(io)
+      @output =   Heat::Output.new(io, verbose: options[:verbose])
     end
 
     # Starts reporting on the run.

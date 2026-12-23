@@ -19,6 +19,7 @@ module Minitest
 
       attr_reader :additional_failures,
                   :assertions,
+                  :description,
                   :locations,
                   :message,
                   :test_class,
@@ -38,10 +39,10 @@ module Minitest
       # @return [Issue] the instance of the issue to use for examining the result
       def self.from_result(result)
         failures = reported_failures(result)
-        return from_failure(result, failures.first, failure_message(failures.first)) unless failures.size > 1
+        return from_failure(result, failures.first, description_of(failures.first)) unless failures.size > 1
 
-        main, *additional = by_severity(failures).map do |failure, message|
-          from_failure(result, failure, message || "#{failure.error.class}: message couldn't be read")
+        main, *additional = by_severity(failures).map do |failure, description|
+          from_failure(result, failure, description || "#{failure.error.class}: message couldn't be read")
         end
 
         main.additional_failures.concat(additional)
@@ -56,23 +57,24 @@ module Minitest
         result.skipped? && !result.error? ? [result.failure] : result.failures
       end
 
-      # @return [Array<Array>] each failure with its message, or with nil when it can't be read
+      # @return [Array<Array>] each failure with its description, or with nil when it can't be read
       def self.by_severity(failures)
         failures
-          .map { |failure| [failure, readable_message(failure)] }
-          .sort_by.with_index { |(failure, message), index| [severity(failure, message), index] }
+          .map { |failure| [failure, readable_description_of(failure)] }
+          .sort_by.with_index { |(failure, description), index| [severity(failure, description), index] }
       end
 
       # @return [Integer] the failure's rank among a test's failures, with the most serious first
-      def self.severity(failure, message)
+      def self.severity(failure, description)
         return 3 if failure.is_a?(Minitest::Skip)
-        return 2 if message.nil?
+        return 2 if description.nil?
 
         failure.is_a?(Minitest::UnexpectedError) ? 0 : 1
       end
 
-      def self.from_failure(result, failure, message)
-        exception = failure.is_a?(Minitest::UnexpectedError) ? failure.error : failure
+      def self.from_failure(result, failure, description)
+        error = failure.is_a?(Minitest::UnexpectedError)
+        exception = error ? failure.error : failure
 
         new(
           assertions: result.assertions,
@@ -81,20 +83,24 @@ module Minitest
           test_identifier: result.name,
           execution_time: result.time,
           passed: failure.nil?,
-          error: failure.is_a?(Minitest::UnexpectedError),
+          error: error,
           skipped: failure.is_a?(Minitest::Skip),
-          message: message,
+          description: description,
+          message: error ? unexpected_error_message(exception, description) : description,
           backtrace: exception&.backtrace
         )
       end
 
-      def self.failure_message(failure)
-        failure.is_a?(Minitest::UnexpectedError) ? unexpected_error_message(failure.error) : failure&.message
+      # @return [String] the whole message, with the class but not the backtrace of an exception
+      def self.description_of(failure)
+        return failure&.message unless failure.is_a?(Minitest::UnexpectedError)
+
+        "#{failure.error.class}: #{Heat.utf8(failure.error.message)}"
       end
 
       # An exception's own `message` can raise. That mustn't hide the test's other failures.
-      def self.readable_message(failure)
-        failure_message(failure)
+      def self.readable_description_of(failure)
+        description_of(failure)
       rescue StandardError
         nil
       end
@@ -103,13 +109,14 @@ module Minitest
       #   builds that message with a binary regular expression, which raises when the project path
       #   and the backtrace contain non-ASCII characters under a non-UTF-8 locale.
       # @param error [Exception] the exception wrapped by the unexpected error
+      # @param description [String] the exception's class and message
       #
       # @return [String] the exception class, message, and filtered backtrace
-      def self.unexpected_error_message(error)
+      def self.unexpected_error_message(error, description)
         lines = (error.backtrace || []).map { |line| Heat.utf8(line) }
         backtrace = Minitest.filter_backtrace(lines).map { |line| line.gsub(minitest_base_pattern, '') }
 
-        "#{error.class}: #{Heat.utf8(error.message)}\n    #{backtrace.join("\n    ")}"
+        "#{description}\n    #{backtrace.join("\n    ")}"
       end
 
       # Minitest's pattern for the directory it loaded from, rebuilt as UTF-8 so it can match
@@ -126,6 +133,7 @@ module Minitest
       #   more fine-grained control
       # @param assertions: 1 [Integer] the number of assertions in the result
       # @param message: nil [String] exception if there is one
+      # @param description: message [String] the message without an exception's backtrace
       # @param backtrace: [] [Array<String>] the array of backtrace lines from an exception
       # @param test_location: nil [Array<String, Integer>] the locations identifier for a test
       # @param test_class: nil [String] the class name for the test result's containing class
@@ -136,8 +144,9 @@ module Minitest
       # @param skipped: false [Boolean] true if the test was skipped
       #
       # @return [type] [description]
-      def initialize(assertions: 1, test_location: ['Unrecognized Test File', 1], backtrace: [], execution_time: 0.0, message: nil, test_class: nil, test_identifier: nil, passed: false, error: false, skipped: false)
+      def initialize(assertions: 1, test_location: ['Unrecognized Test File', 1], backtrace: [], execution_time: 0.0, message: nil, description: message, test_class: nil, test_identifier: nil, passed: false, error: false, skipped: false)
         @message = Heat.utf8(message)
+        @description = Heat.utf8(description)
 
         @assertions = Integer(assertions)
         @locations = Locations.new(test_location, backtrace&.map { |line| Heat.utf8(line) })
@@ -245,6 +254,9 @@ module Minitest
       #   message represents explanation for a test failure, and should be used in full
       def summary = error? ? first_line_of_exception_message : message
 
+      # @return [Boolean] true if the summary leaves out part of an exception's message
+      def summary_shortened? = summary.to_s.strip != description.to_s.strip
+
       # Returns the first line of an exception message when the issue is from a proper exception
       #   failure since exception messages can be long and cumbersome.
       #
@@ -254,7 +266,7 @@ module Minitest
 
         text = message.split("\n")[0].to_s
 
-        text.size > exception_message_limit ? "#{text[0..exception_message_limit]}..." : text
+        text.size > exception_message_limit ? "#{text[0...exception_message_limit]}..." : text
       end
 
       def exception_message_limit = 200

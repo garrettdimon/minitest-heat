@@ -7,8 +7,9 @@ module Minitest
       class Issue
         attr_accessor :issue, :locations
 
-        def initialize(issue)
+        def initialize(issue, verbose: false)
           @issue = issue
+          @verbose = verbose
           @locations = issue.locations
         end
 
@@ -72,7 +73,7 @@ module Minitest
         # The test's other failures, without their backtraces so a `teardown` that breaks many tests
         #   doesn't flood the output
         def additional_failures_tokens
-          issue.additional_failures.flat_map { |failure| self.class.new(failure).attached_tokens }
+          issue.additional_failures.flat_map { |failure| self.class.new(failure, verbose: @verbose).attached_tokens }
         end
 
         def headline_tokens
@@ -137,9 +138,10 @@ module Minitest
         end
 
         def summary_tokens
-          summary_text = issue.summary.to_s
-          cleaned = summary_text.delete_suffix('---------------').strip
-          [[:italicized, cleaned.empty? ? '(no details available)' : cleaned]]
+          cleaned = (@verbose ? issue.description.to_s : issue.summary.to_s.delete_suffix('---------------')).strip
+          tokens = [[:italicized, cleaned.empty? ? '(no details available)' : cleaned]]
+          tokens << [:muted, "\n(shortened, run with --verbose for the rest)"] if issue.summary_shortened? && !@verbose
+          tokens
         end
 
         def slowness_summary_tokens
