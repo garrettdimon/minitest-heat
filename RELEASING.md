@@ -20,6 +20,7 @@ Releases are fully automated via GitHub Actions:
 1. **Branch protection** requires CI to pass before merging to `main`
 2. When you push a version tag, the release workflow:
    - Validates the tag points to a commit on `main`
+   - Checks that the tag matches `version.rb` and that `CHANGELOG.md` lists changes for it
    - Waits for CI to finish on that commit, and stops if it failed. CI only runs on the last
      commit of each push or merge to `main`, so tag that one
    - Builds and publishes the gem to RubyGems
