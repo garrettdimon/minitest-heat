@@ -9,7 +9,7 @@ jobs:
   validate:
     name: Validate
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       actions: read
       checks: read
@@ -31,17 +31,14 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: |
         commit=$(git rev-list -n 1 "$GITHUB_REF")
-        ci_run() {
-          gh run list --workflow main.yml --branch main --event push --commit "$commit" \
-            --limit 1 --json databaseId --jq '.[0].databaseId // empty'
-        }
 
-        # A tag pushed right after its commit can get here before CI starts
-        run=$(ci_run)
-        if [ -z "$run" ]; then
-          sleep 30
-          run=$(ci_run)
-        fi
+        # CI can take a moment to start when a tag is pushed right after its commit
+        for _ in {1..12}; do
+          run=$(gh run list --workflow main.yml --branch main --event push --commit "$commit" \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty') || true
+          if [ -n "$run" ]; then break; fi
+          sleep 15
+        done
         if [ -z "$run" ]; then
           echo "::error::CI never ran on main for $commit. Tag the last commit of a push to main."
           exit 1
@@ -50,6 +47,7 @@ jobs:
         # Waits for CI to finish if it's still running
         if ! gh run watch "$run" --exit-status --interval 15 > /dev/null; then
           echo "::error::CI didn't pass on $commit: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+          echo "::error::If it did pass, or passes when you rerun it, rerun this job."
           exit 1
         fi
         echo "CI passed on $commit"
