@@ -44,6 +44,13 @@ class Minitest::Heat::LocationTest < Minitest::Test
     assert @location.source_code_file?
   end
 
+  # A backtrace can come from somewhere that has no line numbers, such as a remote worker
+  def test_missing_line_number
+    @location.raw_line_number = nil
+
+    assert_equal 1, @location.line_number
+  end
+
   def test_non_existent_line_number
     fake_line_number = 1_000_000
     @location.raw_line_number = fake_line_number
