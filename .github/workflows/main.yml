@@ -55,6 +55,7 @@ jobs:
       MINITEST_VERSION: ${{ matrix.minitest }}
       BUNDLE_FROZEN: 'false'
       BUNDLE_DEPLOYMENT: 'false'
+      BUNDLE_WITHOUT: tools
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
