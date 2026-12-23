@@ -51,6 +51,7 @@ jobs:
           preview: true
           bundler: default
     continue-on-error: ${{ matrix.preview || false }}
+    timeout-minutes: 10
     env:
       MINITEST_VERSION: ${{ matrix.minitest }}
       BUNDLE_FROZEN: 'false'
