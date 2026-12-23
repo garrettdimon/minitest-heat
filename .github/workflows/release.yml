@@ -9,6 +9,11 @@ jobs:
   validate:
     name: Validate
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      checks: read
+      contents: read
     steps:
     - uses: actions/checkout@v7
       with:
@@ -18,10 +23,36 @@ jobs:
         TAG_COMMIT=$(git rev-list -n 1 ${{ github.ref }})
         if ! git merge-base --is-ancestor $TAG_COMMIT origin/main; then
           echo "::error::Release tags must point to a commit on the main branch."
-          echo "::error::This ensures the code has passed CI before release."
           exit 1
         fi
         echo "Tag points to commit on main branch"
+    - name: Verify CI passed on the tagged commit
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        commit=$(git rev-list -n 1 "$GITHUB_REF")
+        ci_run() {
+          gh run list --workflow main.yml --branch main --event push --commit "$commit" \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty'
+        }
+
+        # A tag pushed right after its commit can get here before CI starts
+        run=$(ci_run)
+        if [ -z "$run" ]; then
+          sleep 30
+          run=$(ci_run)
+        fi
+        if [ -z "$run" ]; then
+          echo "::error::CI never ran on main for $commit. Tag the last commit of a push to main."
+          exit 1
+        fi
+
+        # Waits for CI to finish if it's still running
+        if ! gh run watch "$run" --exit-status --interval 15 > /dev/null; then
+          echo "::error::CI didn't pass on $commit: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+          exit 1
+        fi
+        echo "CI passed on $commit"
 
   publish:
     name: Publish
