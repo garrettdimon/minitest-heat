@@ -97,11 +97,7 @@ module Minitest
       #
       # @return [Integer] line number for the file
       #
-      def line_number
-        Integer(raw_line_number)
-      rescue ArgumentError
-        1
-      end
+      def line_number = Integer(raw_line_number, exception: false) || 1
 
       # The containing method or block details for the location
       #

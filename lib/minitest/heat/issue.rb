@@ -17,7 +17,8 @@ module Minitest
       #   painful: 3.0
       # }.freeze
 
-      attr_reader :assertions,
+      attr_reader :additional_failures,
+                  :assertions,
                   :locations,
                   :message,
                   :test_class,
@@ -29,15 +30,49 @@ module Minitest
 
       def_delegators :@locations, :backtrace, :test_definition_line, :test_failure_line
 
-      # Extracts the necessary data from result.
+      # Extracts the necessary data from result. A test can fail more than once, such as when an
+      #   assertion fails and then `teardown` raises. The most serious failure becomes the issue,
+      #   and the others are attached to it.
       # @param result [Minitest::Result] the instance of Minitest::Result to examine
       #
       # @return [Issue] the instance of the issue to use for examining the result
       def self.from_result(result)
-        # Not all results are failures, so we use the safe navigation operator
-        failure = result.failure
-        unexpected = failure.is_a?(Minitest::UnexpectedError)
-        exception = unexpected ? failure.error : failure&.exception
+        failures = reported_failures(result)
+        return from_failure(result, failures.first, failure_message(failures.first)) unless failures.size > 1
+
+        main, *additional = by_severity(failures).map do |failure, message|
+          from_failure(result, failure, message || "#{failure.error.class}: message couldn't be read")
+        end
+
+        main.additional_failures.concat(additional)
+        main
+      end
+
+      # Minitest counts a test that skips as skipped even when an assertion fails afterwards. Heat
+      #   does too, so only an error makes the failures after a skip worth reporting.
+      #
+      # @return [Array<Minitest::Assertion>] the failures to report, in the order they happened
+      def self.reported_failures(result)
+        result.skipped? && !result.error? ? [result.failure] : result.failures
+      end
+
+      # @return [Array<Array>] each failure with its message, or with nil when it can't be read
+      def self.by_severity(failures)
+        failures
+          .map { |failure| [failure, readable_message(failure)] }
+          .sort_by.with_index { |(failure, message), index| [severity(failure, message), index] }
+      end
+
+      # @return [Integer] the failure's rank among a test's failures, with the most serious first
+      def self.severity(failure, message)
+        return 3 if failure.is_a?(Minitest::Skip)
+        return 2 if message.nil?
+
+        failure.is_a?(Minitest::UnexpectedError) ? 0 : 1
+      end
+
+      def self.from_failure(result, failure, message)
+        exception = failure.is_a?(Minitest::UnexpectedError) ? failure.error : failure
 
         new(
           assertions: result.assertions,
@@ -45,12 +80,23 @@ module Minitest
           test_class: result.klass,
           test_identifier: result.name,
           execution_time: result.time,
-          passed: result.passed?,
-          error: result.error?,
-          skipped: result.skipped?,
-          message: unexpected ? unexpected_error_message(exception) : exception&.message,
+          passed: failure.nil?,
+          error: failure.is_a?(Minitest::UnexpectedError),
+          skipped: failure.is_a?(Minitest::Skip),
+          message: message,
           backtrace: exception&.backtrace
         )
+      end
+
+      def self.failure_message(failure)
+        failure.is_a?(Minitest::UnexpectedError) ? unexpected_error_message(failure.error) : failure&.message
+      end
+
+      # An exception's own `message` can raise. That mustn't hide the test's other failures.
+      def self.readable_message(failure)
+        failure_message(failure)
+      rescue StandardError
+        nil
       end
 
       # Matches the format of `Minitest::UnexpectedError#message` without calling it. Minitest
@@ -103,6 +149,8 @@ module Minitest
         @passed = passed
         @error = error
         @skipped = skipped
+
+        @additional_failures = []
       end
 
       # Classifies different issue types so they can be categorized, organized, and prioritized.
@@ -223,7 +271,8 @@ module Minitest
           assertions: assertions,
           message: message,
           test_location: locations.test_definition&.to_h,
-          failure_location: failure_location_hash
+          failure_location: failure_location_hash,
+          additional_failures: additional_failures.map { |issue| issue.to_h.slice(:type, :message, :failure_location) }
         }
       end
 

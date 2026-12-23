@@ -21,6 +21,15 @@ module Minitest
           end
         end
 
+        # A shorter version for a failure that's listed beneath a more serious one
+        def attached_tokens
+          [
+            newline_tokens,
+            [[:muted, 'Also '], label_token(issue), spacer_token, *location_tokens],
+            summary_tokens
+          ]
+        end
+
         private
 
         def exception_tokens
@@ -29,6 +38,7 @@ module Minitest
             test_location_tokens,
             summary_tokens,
             *backtrace_tokens,
+            *additional_failures_tokens,
             newline_tokens
           ]
         end
@@ -38,6 +48,7 @@ module Minitest
             headline_tokens,
             test_location_tokens,
             summary_tokens,
+            *additional_failures_tokens,
             newline_tokens
           ]
         end
@@ -56,6 +67,12 @@ module Minitest
             slowness_summary_tokens,
             newline_tokens
           ]
+        end
+
+        # The test's other failures, without their backtraces so a `teardown` that breaks many tests
+        #   doesn't flood the output
+        def additional_failures_tokens
+          issue.additional_failures.flat_map { |failure| self.class.new(failure).attached_tokens }
         end
 
         def headline_tokens
