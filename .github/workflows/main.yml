@@ -40,12 +40,15 @@ jobs:
           minitest: '= 6.0.0'
         # Ruby 4.1 is a preview, so a failure shows but doesn't block a merge. Once
         # 4.1.0 is out, move it to the ruby lists here and in required-tests.
+        # Bundler 2.7.2 can't run on it, so it uses the Bundler that comes with Ruby.
         - ruby: '4.1'
           minitest: '~> 5.0'
           preview: true
+          bundler: default
         - ruby: '4.1'
           minitest: '~> 6.0'
           preview: true
+          bundler: default
     continue-on-error: ${{ matrix.preview || false }}
     env:
       MINITEST_VERSION: ${{ matrix.minitest }}
@@ -58,7 +61,7 @@ jobs:
       uses: ruby/setup-ruby@v1
       with:
         ruby-version: ${{ matrix.ruby }}
-        bundler: '2.7.2'
+        bundler: ${{ matrix.bundler || '2.7.2' }}
         bundler-cache: false
     - name: Resolve selected Minitest
       run: |
@@ -66,7 +69,8 @@ jobs:
         bundle install
     - name: Verify selected Minitest
       run: |
-        bundle exec ruby -rminitest -e '
+        bundle exec ruby -e '
+          require "minitest"
           version = Gem.loaded_specs.fetch("minitest").version
           abort "Wrong Minitest: #{version}" unless Gem::Requirement.new(ENV.fetch("MINITEST_VERSION")).satisfied_by?(version)
           puts "Ruby #{RUBY_VERSION}, Minitest #{version}"
