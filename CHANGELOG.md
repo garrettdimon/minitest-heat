@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Fixed
+- Fail the run, and show its failures, when you press Ctrl-T on macOS or BSD to check on it before the first failure. Heat reported a passing run and exited with 0.
+
 ## [2.2.1] - 2026-09-24
 
 ### Fixed
