@@ -148,6 +148,7 @@ module Minitest
       output.execution_time(issue.execution_time)
       output.marker(issue.type)
       output.newline
+      @announced = nil
     end
 
     # Doesn't use the issue because the run also has to stop when Heat couldn't record it
