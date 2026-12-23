@@ -38,6 +38,15 @@ jobs:
           minitest: '= 5.22.3'
         - ruby: '3.2'
           minitest: '= 6.0.0'
+        # Ruby 4.1 is a preview, so a failure shows but doesn't block a merge. Once
+        # 4.1.0 is out, move it to the ruby lists here and in required-tests.
+        - ruby: '4.1'
+          minitest: '~> 5.0'
+          preview: true
+        - ruby: '4.1'
+          minitest: '~> 6.0'
+          preview: true
+    continue-on-error: ${{ matrix.preview || false }}
     env:
       MINITEST_VERSION: ${{ matrix.minitest }}
       BUNDLE_FROZEN: 'false'
