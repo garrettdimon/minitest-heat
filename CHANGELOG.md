@@ -8,12 +8,12 @@
 - JSON issues include `additional_failures`, a list of the test's other failures, each with its `type`, `message` and `failure_location`. It's empty when a test failed only once.
 
 ### Changed
-- Heat replaces Rails' failure output, so failure details no longer appear while a Rails run is still going. They're in the report at the end.
+- On Minitest 6, Heat replaces Rails' failure output, so failure details no longer appear while a Rails run is still going. They're in the report at the end. On Minitest 5 with the full `rails` gem, it already worked this way.
 
 ### Fixed
 - Fail the run, and show its failures, when you press Ctrl-T on macOS or BSD to check on it before the first failure. Heat reported a passing run and exited with 0.
-- Print each failure once in Rails, instead of once from Rails and once from Heat. On Minitest 5, this also keeps Rails' failure text out of `--heat-json`.
-- Report the failure that stopped a Rails run with `--fail-fast`, which Heat used to leave out. The option also works when Heat loads before Rails' test setup.
+- Print each failure once in Rails on Minitest 6, instead of once from Rails and once from Heat. On Minitest 5, this happened only when Rails' plugin loaded before Heat's, and Rails' text then got into `--heat-json` too.
+- Make `--fail-fast` work in Rails. When Heat's plugin loaded before Rails', as on Minitest 5 with the full `rails` gem, the option was ignored. Otherwise, the run stopped but Heat's report left out the failure.
 - Report a test that a crashed parallel Rails process never finished, instead of saying Heat couldn't record it.
 - Say when an exception's message was shortened. Text output shows the first line, up to 200 characters, and used to drop the rest silently, such as a validation error's list of problems. JSON already had the whole message.
 - Show every failure when one test fails more than once. When an assertion failed and `teardown` then raised, Heat labeled the test an error, showed only the assertion's message, and never mentioned the `teardown` error. Now the error comes first and the assertion is listed beneath it. For these tests, the JSON `type`, `message` and `failure_location` describe the most serious failure instead of the first one. A test that skips and then raises in `teardown` changes the same way: it already failed the run, and now shows why.
