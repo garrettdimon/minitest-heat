@@ -72,7 +72,7 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
     assert_equal 1, status.exitstatus, stderr
     refute_includes stdout + stderr, 'Sorry'
     assert_includes stdout, 'file contained café'
-    assert_includes stdout, 'ArgumentError: naïve failure'
+    assert_includes stdout, "ArgumentError: naïve failure\n▸ thing.rb:2 in "
     assert_includes stdout, 'Expected: 1'
     assert_includes stdout, 'RuntimeError: teardown naïve'
     assert_includes stdout, 'assertion naïve'

@@ -19,6 +19,7 @@ end
 module Minitest
   def self.plugin_stand_in_options(opts, options)
     opts.on('--fail-fast') { options[:fail_fast] = true }
+    opts.on('--backtrace') { options[:full_backtrace] = true }
   end
 
   def self.plugin_stand_in_init(options)
@@ -57,6 +58,7 @@ class RailsReporterTest < Minitest::Test
 
   def test_1_passes = assert(true)
   def test_2_failure = assert_equal(1, 2)
+  def test_2_long_error = raise("first line\nsecond line")
   def test_2_skip = skip('not ready')
   def test_2_skip_then_assertion = skip('not ready')
   def test_2_skip_then_error = skip('not ready')

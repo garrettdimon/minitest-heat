@@ -13,7 +13,7 @@ class Minitest::HeatRecursionTest < Minitest::Test
     stdout, = run_child(FIXTURE, '--name', 'test_one_method')
 
     assert_includes stdout, "Broken Test · One method\n#{FIXTURE}:7 ➜ 15\n"
-    assert_match(/^  #{FIXTURE}:15 in \S+ ➜ `def down.*` \(repeats [\d,]+ times\)$/, stdout)
+    assert_match(/^▸ #{FIXTURE}:15 in \S+ ➜ `def down.*` \(repeats [\d,]+ times\) · Most Recently Modified File$/, stdout)
     assert_equal 1, stdout.scan("#{FIXTURE}:15 in").size
     refute_includes stdout, 'Unrecognized'
   end

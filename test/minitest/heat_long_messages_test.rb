@@ -32,7 +32,7 @@ class Minitest::HeatLongMessagesTest < Minitest::Test
   def test_verbose_shows_whole_messages_once
     stdout = run_fixture('two_errors', '--verbose')
 
-    assert_includes stdout, "RuntimeError: Validation failed:\n- Name is missing\n- Email is missing\n  test/files"
+    assert_includes stdout, "RuntimeError: Validation failed:\n- Name is missing\n- Email is missing\n  #{ROOT}/test/files"
     assert_includes stdout, "RuntimeError: Cleanup failed:\n- upload.png\n"
     assert_equal 1, stdout.scan("\n- Email is missing").size
     refute_includes stdout, NOTE
