@@ -17,7 +17,7 @@ module Minitest
         #    |  +-<<
         #    +-<<
         REPETITION_START = /\A \+->> (\d+) cycles of \d+ lines:\z/
-        REPETITION_END = ' +-<<'
+        REPETITION_END = / \+-<<\z/
         REPETITION_PREFIX = /\A(?: \| )+/
 
         # The first colon in `<internal:kernel>:325:in 'Kernel#Integer'` is part of the path
@@ -30,22 +30,23 @@ module Minitest
         def self.read_all(entries)
           repetition = nil
 
-          entries.filter_map do |entry|
-            entry = entry.to_s
+          entries.compact.grep_v(REPETITION_END).filter_map do |entry|
+            text = entry.sub(REPETITION_PREFIX, '')
+            repetition = nil if text == entry
 
-            if (count = entry[REPETITION_START, 1])
-              repetition = Repetition.new(count.to_i)
+            if (count = text[REPETITION_START, 1])
+              # A loop within a loop has markers of its own. Only the outermost loop explains the crash.
+              repetition ||= Repetition.new(count.to_i)
               next
             end
 
-            repetition = nil unless entry.match?(REPETITION_PREFIX)
-            repetition ? read_repeated(entry, repetition) : read(entry)
+            read(text, repetition: repetition) if repetition.nil? || repetition.add?(text)
           end
         end
 
         # Parses a line from a backtrace in order to convert it to usable components
         def self.read(raw_text, repetition: nil)
-          return nil if raw_text.nil? || raw_text.empty? || raw_text == REPETITION_END
+          return nil if raw_text.nil? || raw_text.empty?
 
           raw_pathname, raw_line_number, raw_container = raw_text.to_s.split(SEPARATOR, 3)
           raw_container = raw_container&.sub(/\Ain [`']/, '')&.delete_suffix("'")
@@ -58,16 +59,6 @@ module Minitest
             repetition: repetition
           )
         end
-
-        # A loop within a loop has markers of its own. Only the outermost loop explains the crash.
-        def self.read_repeated(entry, repetition)
-          text = entry.sub(REPETITION_PREFIX, '')
-          return if text == REPETITION_END || text.match?(REPETITION_START)
-
-          read(text, repetition: repetition) if repetition.add?(text)
-        end
-
-        private_class_method :read_repeated
       end
     end
   end
