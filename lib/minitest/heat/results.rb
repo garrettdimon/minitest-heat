@@ -39,18 +39,15 @@ module Minitest
         # However, while assertion failures won't have a backtrace, there can still be repeated line
         # numbers if the tests reference a shared method with an assertion in it. So in those cases,
         # the backtrace is simply the test definition
-        backtrace = if issue.error?
-                      # With errors, we have a backtrace
-                      issue.locations.backtrace.project_locations
-                    else
-                      # With failures, the test definition is the most granular backtrace equivalent
-                      location = issue.locations.test_definition
-                      location.raw_container = issue.test_identifier
+        test_definition = issue.locations.test_definition
+        # With errors, JSON shows the original, so only the map's copy gets the test's name
+        test_definition = test_definition.dup if issue.error?
+        test_definition.raw_container = issue.test_identifier
 
-                      [location]
-                    end
+        # With failures, the test definition is the most granular backtrace equivalent
+        backtrace = issue.error? ? issue.locations.backtrace.project_locations : [test_definition]
 
-        @heat_map.add(pathname, line_number, issue.type, backtrace: backtrace)
+        @heat_map.add(pathname, line_number, issue.type, backtrace: backtrace, test_definition: test_definition)
       end
 
       # Minitest also asks this partway through a run, such as when someone presses Ctrl-T. The

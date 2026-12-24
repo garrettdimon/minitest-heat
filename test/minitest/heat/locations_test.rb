@@ -73,4 +73,18 @@ class Minitest::Heat::LocationsTest < Minitest::Test
     refute_nil location.test_failure.filename
     refute_nil location.final.filename
   end
+
+  def test_most_relevant_is_the_project_line_nearest_the_problem
+    # The test's block raised while source code was yielding to it
+    nearest = "#{@project_dir}/test/minitest/heat_test.rb:28:in `block in other_method_name'"
+    location = Minitest::Heat::Locations.new(@test_location, [nearest, *@raw_backtrace])
+
+    assert_equal 28, location.most_relevant.line_number
+  end
+
+  def test_most_relevant_falls_back_to_the_test_definition
+    location = Minitest::Heat::Locations.new(@test_location, @raw_backtrace.drop(2))
+
+    assert_same location.test_definition, location.most_relevant
+  end
 end

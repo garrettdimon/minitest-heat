@@ -32,16 +32,23 @@ module Minitest
         @locations ||= raw_backtrace.map { |entry| Backtrace::LineParser.read(entry) }.compact
       end
 
+      # The lines that ran inside the test, its `setup` or its `teardown`. Minitest calls all three
+      #   from its own `minitest/test.rb`, so anything past the first line from that file ran around
+      #   the test, such as a helper that wraps every test's `run`.
+      #
+      # @return [Array<Location>] the lines before Minitest's, or every line if there aren't any
+      def inside_test = (@inside_test ||= locations.take_while { |location| !location.minitest_test_file? })
+
       # All entries from the backtrace within the project and sorted with the most recently modified
       #   files at the beginning
       #
       # @return [Array<Location>] the sorted backtrace lines from the project
       def recently_modified_locations = (@recently_modified_locations ||= project_locations.sort_by(&:mtime).reverse)
 
-      # All entries from the backtrace that are files within the project
+      # All entries from inside the test that are files within the project
       #
       # @return [Array<Location>] the backtrace lines from within the project
-      def project_locations = (@project_locations ||= locations.select(&:project_file?))
+      def project_locations = (@project_locations ||= inside_test.select(&:project_file?))
 
       # All entries from the backtrace within the project tests
       #

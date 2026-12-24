@@ -102,4 +102,23 @@ class Minitest::Heat::Output::MapTest < Minitest::Test
     # Should produce tokens (for the failure) even if skips exist
     assert tokens.any?
   end
+
+  def test_names_tests_that_crashed_without_a_project_line
+    assert_equal 2, map_text_for_two_gem_crashes.scan('output/map_test.rb:1 in test_method').size
+  end
+
+  def test_shows_a_test_whose_source_line_is_missing
+    @location = [@test_filename, 1_000_000]
+
+    assert_includes map_text_for_two_gem_crashes, '(source unavailable)'
+  end
+
+  private
+
+  def map_text_for_two_gem_crashes
+    results = build_results
+    2.times { results.record(build_issue(error: true, backtrace: ["#{Gem.dir}/gems/example-1.0/example.rb:5:in `setup'"])) }
+
+    ::Minitest::Heat::Output::Map.new(results).tokens.flatten(1).map(&:last).join
+  end
 end

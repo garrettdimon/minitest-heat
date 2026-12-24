@@ -8,7 +8,7 @@ module Minitest
     #   given file to build a heat map of the affected files and line numbers
     class Hit
       # Represents a single occurrence of an issue at a specific line
-      Trace = Struct.new(:type, :line_number, :locations)
+      Trace = Struct.new(:type, :line_number, :locations, :test_definition)
 
       # So we can sort hot spots by liklihood of being the most important spot to check out before
       #   trying to fix something. These are ranked based on the possibility they represent ripple
@@ -43,10 +43,11 @@ module Minitest
       # Adds a record of a given issue type for the line number
       # @param type [Symbol] one of Issue::TYPES
       # @param line_number [Integer,String] the line number to record the issue on
-      # @param backtrace: nil [Array<Location>] the project locations from the backtrace
+      # @param backtrace: [] [Array<Location>] the project locations from the backtrace
+      # @param test_definition: nil [Location] where the test is defined
       #
       # @return [void]
-      def log(type, line_number, backtrace: [])
+      def log(type, line_number, backtrace: [], test_definition: nil)
         line_number = Integer(line_number)
         issue_type = type.to_sym
 
@@ -56,7 +57,7 @@ module Minitest
 
         # Store issues by line number with an array of Traces
         @lines[line_number.to_s] ||= []
-        @lines[line_number.to_s] << Trace.new(issue_type, line_number, backtrace)
+        @lines[line_number.to_s] << Trace.new(issue_type, line_number, backtrace, test_definition)
       end
 
       # Calcuates an approximate weight to serve as a proxy for which files are most likely to be

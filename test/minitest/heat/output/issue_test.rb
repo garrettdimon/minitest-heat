@@ -111,4 +111,12 @@ class Minitest::Heat::Output::IssueTest < Minitest::Test
     # Success issues don't have output tokens
     assert_nil tokens
   end
+
+  def test_heading_names_the_file_when_the_problem_is_in_another_test_file
+    other_file = "#{Dir.pwd}/test/minitest/heat/output/map_test.rb"
+    issue = build_issue(error: true, backtrace: ["#{other_file}:7:in `setup'"])
+    heading = ::Minitest::Heat::Output::Issue.new(issue).tokens[1].map(&:last).join
+
+    assert_match(%r{\Atest/minitest/heat/output/issue_test.rb:1 . test/minitest/heat/output/map_test.rb:7\n}, heading)
+  end
 end

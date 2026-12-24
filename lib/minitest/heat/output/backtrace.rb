@@ -30,7 +30,7 @@ module Minitest
         # many lines it should displaye in order to get to the origination point. Or it could have
         # a default, but inteligently go back further if the backtrace meets some criteria for
         # displaying more lines.
-        def line_count = ::Minitest::Heat::Backtrace::LineCount.new(backtrace.locations).limit
+        def line_count = ::Minitest::Heat::Backtrace::LineCount.new(backtrace.inside_test).limit
 
         # A subset of parsed lines from the backtrace.
         #
@@ -55,7 +55,7 @@ module Minitest
           #   outside the project's code
           #
           # But for now. It just grabs some lines.
-          backtrace.locations.take(line_count)
+          backtrace.inside_test.take(line_count)
         end
 
         private

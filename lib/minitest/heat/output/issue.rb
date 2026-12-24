@@ -127,9 +127,16 @@ module Minitest
             [:muted, ':'],
             [:default, locations.test_definition.line_number],
             arrow_token,
-            [:default, locations.test_failure.line_number],
+            [:default, test_failure_position],
             [:muted, "\n  #{source_line&.strip || '(source unavailable)'}"]
           ]
+        end
+
+        # The line number alone would read as a line in the test's own file
+        def test_failure_position
+          same_file = locations.test_failure.pathname == locations.test_definition.pathname
+
+          same_file ? locations.test_failure.line_number : locations.test_failure.short
         end
 
         def location_tokens

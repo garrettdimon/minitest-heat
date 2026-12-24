@@ -179,4 +179,15 @@ class Minitest::Heat::ResultsTest < Minitest::Test
     assert hash.key?(:issues)
     assert_kind_of Array, hash[:issues]
   end
+
+  # The heat map gives a crash's test a name, which JSON's `test_location` has never had
+  def test_recording_an_error_leaves_its_test_location_alone
+    issue = build_issue(error: true, backtrace: @source_backtrace)
+
+    before = issue.to_h
+
+    @results.record(issue)
+
+    assert_equal before, issue.to_h
+  end
 end

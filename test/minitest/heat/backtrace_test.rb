@@ -54,4 +54,28 @@ class Minitest::Heat::BacktraceTest < Minitest::Test
     assert_equal 1, @backtrace.test_locations.size
     refute_equal @backtrace.project_locations, @backtrace.test_locations
   end
+
+  # Such as a helper that wraps every test's `run`
+  def test_leaves_out_lines_from_around_the_test
+    backtrace = Minitest::Heat::Backtrace.new([*@raw_backtrace, @source_code_line])
+
+    assert_equal 6, backtrace.locations.size
+    assert_equal backtrace.locations.take(2), backtrace.inside_test
+    assert_equal backtrace.locations.take(2), backtrace.project_locations
+  end
+
+  # A background thread's backtrace never reaches Minitest
+  def test_uses_every_line_when_none_are_from_minitest
+    backtrace = Minitest::Heat::Backtrace.new([@source_code_line, @test_line])
+
+    assert_equal backtrace.locations, backtrace.inside_test
+  end
+
+  def test_no_project_lines_when_only_a_gem_ran_inside_the_test
+    gem_line = "#{Gem.dir}/gems/example-1.0/lib/example.rb:5:in `setup'"
+    backtrace = Minitest::Heat::Backtrace.new([gem_line, *@raw_backtrace.drop(2), @source_code_line])
+
+    assert_equal backtrace.locations.take(1), backtrace.inside_test
+    assert_empty backtrace.project_locations
+  end
 end

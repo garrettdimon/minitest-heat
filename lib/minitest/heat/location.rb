@@ -121,19 +121,24 @@ module Minitest
       # Determines if a given file is from the project directory
       #
       # @return [Boolean] true if the file is in the project (source code or test) but not vendored
-      def project_file? = path.include?(project_root_dir) && !bundled_file? && !binstub_file?
+      def project_file? = within?(project_root_dir) && !bundled_file? && !binstub_file?
 
       # Determines if the file is in the project `vendor/bundle` directory.
       #
       # @return [Boolean] true if the file is in `<project_root>/vendor/bundle
-      def bundled_file? = path.include?("#{project_root_dir}/vendor/bundle")
+      def bundled_file? = within?("#{project_root_dir}/vendor/bundle")
 
       # Determines if the file is in the project `bin` directory. With binstub'd gems, they'll
       #   appear to be source code because the code is located in the project directory. This helps
       #   make sure the backtraces don't think that's the case
       #
       # @return [Boolean] true if the file is in `<project_root>/bin
-      def binstub_file? = path.include?("#{project_root_dir}/bin")
+      def binstub_file? = within?("#{project_root_dir}/bin")
+
+      # Determines if a given file is the one Minitest calls every test from.
+      #
+      # @return [Boolean] true if the file is Minitest's own, not one of the project's
+      def minitest_test_file? = pathname.to_s.end_with?('/minitest/test.rb') && !project_file?
 
       # Determines if a given file follows the standard approaching to naming test files.
       #
@@ -158,6 +163,9 @@ module Minitest
       def age_in_seconds = file_exists? ? seconds_ago : UNKNOWN_MODIFICATION_SECONDS
 
       private
+
+      # Compares whole folder names, so `/work/app-client` isn't within `/work/app`
+      def within?(directory) = "#{path}/".start_with?("#{directory}/")
 
       def project_root_dir = Heat.project_root
 
