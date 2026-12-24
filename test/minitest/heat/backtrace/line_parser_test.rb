@@ -75,6 +75,7 @@ class Minitest::Heat::Backtrace::LineParserParserTest < Minitest::Test
     )
 
     assert_equal [7, 5, 4, 7], locations.map(&:line_number)
+    assert_equal [Pathname(@filename).expand_path], locations.map(&:pathname).uniq
     assert_equal 1, locations.take(3).map(&:repetition).uniq(&:object_id).size
     assert_equal 'part of a 3-line loop that repeats 1,700 times', locations.first.repetition.to_s
     assert_nil locations.last.repetition
