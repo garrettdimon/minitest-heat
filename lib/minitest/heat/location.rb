@@ -137,8 +137,8 @@ module Minitest
 
       # Determines if a given file is the one Minitest calls every test from.
       #
-      # @return [Boolean] true if the file is Minitest's own, not one of the project's
-      def minitest_test_file? = pathname.to_s.end_with?('/minitest/test.rb') && !project_file?
+      # @return [Boolean] true if the file is the `minitest/test.rb` that's loaded
+      def minitest_test_file? = pathname.to_s == Heat.minitest_test_path
 
       # Determines if a given file follows the standard approaching to naming test files.
       #
@@ -165,7 +165,7 @@ module Minitest
       private
 
       # Compares whole folder names, so `/work/app-client` isn't within `/work/app`
-      def within?(directory) = "#{path}/".start_with?("#{directory}/")
+      def within?(directory) = "#{path}/".start_with?("#{directory.chomp('/')}/")
 
       def project_root_dir = Heat.project_root
 

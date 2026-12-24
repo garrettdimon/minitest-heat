@@ -16,18 +16,19 @@ class Minitest::HeatCrashLocationsTest < Minitest::Test
     assert_includes stdout, <<~TEXT
       #{FIXTURE} · 11✕2#{' '}
         Line 11 issues triggered from:
-        ➜ #{FIXTURE}:14 in test_shared_first ➜ `def test_shared_first; end`
-        ➜ #{FIXTURE}:16 in test_shared_second ➜ `def test_shared_second; end`
+        ➜ #{FIXTURE}:16 in test_shared_first ➜ `def test_shared_first; end`
+        ➜ #{FIXTURE}:18 in test_shared_second ➜ `def test_shared_second; end`
     TEXT
     refute_includes stdout, 'around_tests.rb'
   end
 
   def test_json_names_the_line_that_raised_or_failed
-    stdout, = run_child(FIXTURE, '--name', '/direct|yielded|assertion/', '--heat-json')
+    stdout, = run_child(FIXTURE, '--name', '/direct|yielded|assertion|super/', '--heat-json')
     lines = JSON.parse(stdout).fetch('issues').to_h do |issue|
       [issue.fetch('test_name'), issue.fetch('failure_location').values_at('file', 'line')]
     end
 
-    assert_equal({ 'test_direct' => [FIXTURE, 19], 'test_yielded' => [FIXTURE, 23], 'test_assertion' => [FIXTURE, 27] }, lines)
+    expected = { 'test_direct' => 23, 'test_yielded' => 27, 'test_assertion' => 31, 'test_wrong_super' => 13 }
+    assert_equal(expected.transform_values { |line| [FIXTURE, line] }, lines)
   end
 end

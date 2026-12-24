@@ -73,5 +73,13 @@ module Minitest
     #
     # @return [String] the current working directory as UTF-8
     def self.project_root = utf8(Dir.pwd)
+
+    # The file Minitest calls every test from. It's found through a constant because a project can
+    # replace the methods defined there, but not where the constant was first defined.
+    #
+    # @return [String] the path to the `minitest/test.rb` that's loaded
+    def self.minitest_test_path
+      @minitest_test_path ||= utf8(File.expand_path(Minitest::Test.const_source_location(:LifecycleHooks).first))
+    end
   end
 end

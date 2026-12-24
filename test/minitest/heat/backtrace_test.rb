@@ -5,7 +5,7 @@ require 'test_helper'
 class Minitest::Heat::BacktraceTest < Minitest::Test
   def setup
     project_dir = Dir.pwd
-    gem_dir = Gem.dir
+    runner = Minitest::Heat.minitest_test_path
 
     @source_code_line = "#{project_dir}/lib/minitest/heat.rb:29:in `method_name'"
     @test_line = "#{project_dir}/test/minitest/heat_test.rb:27:in `other_method_name'"
@@ -13,9 +13,9 @@ class Minitest::Heat::BacktraceTest < Minitest::Test
     @raw_backtrace = [
       @source_code_line,
       @test_line,
-      "#{gem_dir}/gems/minitest-5.14.4/lib/minitest/test.rb:98:in `block (3 levels) in run'",
-      "#{gem_dir}/gems/minitest-5.14.4/lib/minitest/test.rb:195:in `capture_exceptions'",
-      "#{gem_dir}/gems/minitest-5.14.4/lib/minitest/test.rb:95:in `block (2 levels) in run'"
+      "#{runner}:98:in `block (3 levels) in run'",
+      "#{runner}:195:in `capture_exceptions'",
+      "#{runner}:95:in `block (2 levels) in run'"
     ]
     @key_file = @raw_backtrace.first.split(':').first
 
@@ -62,6 +62,21 @@ class Minitest::Heat::BacktraceTest < Minitest::Test
     assert_equal 6, backtrace.locations.size
     assert_equal backtrace.locations.take(2), backtrace.inside_test
     assert_equal backtrace.locations.take(2), backtrace.project_locations
+  end
+
+  # Ruby blames the method that was called, so `super(1)` in a `setup` starts in Minitest's own file
+  def test_keeps_the_line_that_called_minitest_with_the_wrong_arguments
+    backtrace = Minitest::Heat::Backtrace.new([@raw_backtrace.last, *@raw_backtrace, @source_code_line])
+
+    assert_equal backtrace.locations.take(3), backtrace.inside_test
+    assert_equal backtrace.locations[1, 2], backtrace.project_locations
+  end
+
+  def test_keeps_lines_past_another_gems_file_with_the_same_name
+    gem_line = "#{Gem.dir}/gems/example-1.0/lib/minitest/test.rb:5:in `call'"
+    backtrace = Minitest::Heat::Backtrace.new([gem_line, *@raw_backtrace])
+
+    assert_equal backtrace.locations.take(3), backtrace.inside_test
   end
 
   # A background thread's backtrace never reaches Minitest

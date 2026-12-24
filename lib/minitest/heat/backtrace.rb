@@ -33,11 +33,19 @@ module Minitest
       end
 
       # The lines that ran inside the test, its `setup` or its `teardown`. Minitest calls all three
-      #   from its own `minitest/test.rb`, so anything past the first line from that file ran around
-      #   the test, such as a helper that wraps every test's `run`.
+      #   from its own `minitest/test.rb`, so anything past that file ran around the test, such as a
+      #   helper that wraps every test's `run`. When that file comes first, Minitest was called from
+      #   inside the test, such as by a `setup` that calls `super` with arguments it doesn't take.
       #
       # @return [Array<Location>] the lines before Minitest's, or every line if there aren't any
-      def inside_test = (@inside_test ||= locations.take_while { |location| !location.minitest_test_file? })
+      def inside_test
+        @inside_test ||= begin
+          raised_in_minitest = locations.take_while(&:minitest_test_file?)
+          others = locations.drop(raised_in_minitest.size)
+
+          raised_in_minitest + others.take_while { |location| !location.minitest_test_file? }
+        end
+      end
 
       # All entries from the backtrace within the project and sorted with the most recently modified
       #   files at the beginning

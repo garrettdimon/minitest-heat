@@ -207,18 +207,20 @@ class Minitest::Heat::LocationTest < Minitest::Test
     end
   end
 
-  # When the project is Minitest itself, this file is the code being worked on
-  def test_only_recognizes_minitests_own_test_file_outside_the_project
-    Dir.mktmpdir do |directory|
-      root = File.realpath(directory)
-      path = File.join(root, 'lib/minitest/test.rb')
-      FileUtils.mkdir_p(File.dirname(path))
-      FileUtils.touch(path)
-      @location.raw_pathname = path
+  def test_files_are_in_a_project_run_from_the_top_folder
+    @location.raw_pathname = __FILE__
+    @location.define_singleton_method(:project_root_dir) { '/' }
 
-      assert @location.minitest_test_file?
-      @location.define_singleton_method(:project_root_dir) { root }
-      refute @location.minitest_test_file?
-    end
+    assert @location.project_file?
+  end
+
+  # Such as with Bundler's path set to `.bundle`
+  def test_recognizes_minitests_test_file_when_its_installed_inside_the_project
+    @location.raw_pathname = Minitest::Heat.minitest_test_path
+    gem_folder = File.dirname(Minitest::Heat.minitest_test_path)
+    @location.define_singleton_method(:project_root_dir) { gem_folder }
+
+    assert @location.project_file?
+    assert @location.minitest_test_file?
   end
 end

@@ -9,11 +9,15 @@ class CrashLocationsTest < Minitest::Test
 
   def setup
     raise 'no database' if name.start_with?('test_shared')
+
+    super(1) if name == 'test_wrong_super'
   end
 
   def test_shared_first; end
 
   def test_shared_second; end
+
+  def test_wrong_super; end
 
   def test_direct
     raise 'broke in the test'
