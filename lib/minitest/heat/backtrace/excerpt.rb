@@ -18,7 +18,7 @@ module Minitest
         # A line from the backtrace. Those next to the project's lines have the name of their gem.
         Line = Struct.new(:location, :repetition, :project, :gem_name)
 
-        # The names of the gems in a run of lines, and a loop among those lines if there is one
+        # The names of the gems in a run of lines, and the loop if the run is one
         Gems = Struct.new(:names, :repetition)
 
         # @param backtrace [Backtrace] the crash's backtrace
@@ -58,23 +58,21 @@ module Minitest
         def rows_through(last_line)
           lines
             .take(lines.index(last_line) + 1)
-            .chunk_while { |line, next_line| line.project == next_line.project }
+            .chunk_while { |line, next_line| line.project == next_line.project && gem_loop(line).equal?(gem_loop(next_line)) }
             .flat_map { |group| group.first.project ? group.map { |line| [:project, line] } : gem_rows(group) }
         end
 
         def gem_rows(group)
           raised = group.first if group.first.equal?(lines.first)
-          gems = gems_after(raised, group)
+          names = group.map(&:gem_name).uniq - [nil, GemNames::RUBY, raised&.gem_name]
 
-          [([:raised, raised] if raised), ([:via, gems] if gems.names.any?)].compact
+          [([:raised, raised] if raised), ([:via, Gems.new(names, gem_loop(group.first))] if names.any?)].compact
         end
 
-        # The gem that raised has a line of its own, so it's only named again to describe a loop
-        def gems_after(raised, group)
-          repeated = group.select(&:repetition).reject { |line| line.repetition.equal?(raised&.repetition) }
-          named = [raised&.gem_name] - repeated.map(&:gem_name)
-
-          Gems.new(group.map(&:gem_name).uniq - [nil, GemNames::RUBY, *named], repeated.last&.repetition)
+        # The loop a line is part of, unless one of the project's lines can say how often it repeats
+        def gem_loop(line)
+          @project_loops ||= lines.select(&:project).map(&:repetition).uniq
+          line.repetition unless @project_loops.include?(line.repetition)
         end
 
         # Ruby can list a line of the project twice in a row, such as once for `Array#each` and once

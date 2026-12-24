@@ -12,7 +12,7 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     @original_directory = Dir.pwd
     @root = File.realpath(Dir.mktmpdir)
     @project = "#{@root}/project"
-    @loaded_specs = Gem.loaded_specs.dup
+    @replaced_specs = Gem.loaded_specs.slice(*GEMS)
 
     GEMS.each do |name|
       write("#{@root}/gems/#{name}-1.0/lib/#{name}.rb", [])
@@ -26,7 +26,8 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
 
   def teardown
     Dir.chdir(@original_directory)
-    Gem.loaded_specs.replace(@loaded_specs)
+    GEMS.each { |name| Gem.loaded_specs.delete(name) }
+    Gem.loaded_specs.merge!(@replaced_specs)
     FileUtils.remove_entry(@root)
   end
 
@@ -165,10 +166,31 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     assert_equal 2, drawn(*repeated, test_line(9)).size
   end
 
-  def test_says_how_often_a_loop_repeats_on_a_project_line_before_a_gem
-    lines = drawn(' +->> 1700 cycles of 2 lines:', " | #{app(5)}", " | #{gem_line('alpha', 4)}", ' +-<<', test_line(9))
+  def test_says_which_gem_each_loop_is_in
+    loops = [' +->> 1700 cycles of 1 lines:', " | #{gem_line('alpha', 4)}", ' +-<<', ' +->> 30 cycles of 1 lines:', " | #{gem_line('beta', 4)}", ' +-<<']
 
-    assert_equal([true, false, false], lines.map { |line| line.include?('repeats 1,700 times') })
+    assert_drawn(<<~TEXT, app(5), gem_line('gamma', 1), *loops, gem_line('delta', 1), test_line(9))
+      ▸ app/order.rb:5 in Order#call ➜ `order(5)`
+        via gamma
+        via alpha (repeats 1,700 times)
+        via beta (repeats 30 times)
+        via delta
+        test/order_test.rb:9 in OrderTest#test_call ➜ `check(9)` · Most Recently Modified File
+    TEXT
+  end
+
+  def test_does_not_say_a_gem_repeats_when_only_ruby_does
+    repeated = [' +->> 1700 cycles of 1 lines:', " | <internal:kernel>:187:in 'Kernel#loop'", ' +-<<']
+
+    refute_includes drawn(app(5), gem_line('alpha', 1), *repeated, test_line(9)).join, 'repeats'
+  end
+
+  def test_says_how_often_a_loop_repeats_on_a_project_line_rather_than_a_gem
+    repeated = [' +->> 1700 cycles of 2 lines:', " | #{gem_line('alpha', 4)}", " | #{app(5)}", " | #{gem_line('beta', 4)}", ' +-<<']
+    lines = drawn(gem_line('alpha', 3), *repeated, test_line(9))
+
+    assert_equal(['alpha: alpha.rb:3 in Alpha#call', 'via beta'], lines.values_at(0, 2).map(&:strip))
+    assert_equal([false, true, false, false], lines.map { |line| line.include?('repeats 1,700 times') })
   end
 
   def test_shows_the_original_line_when_the_file_is_gone_by_the_time_it_prints
