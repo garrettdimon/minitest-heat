@@ -39,10 +39,11 @@ module Minitest
 
       @options = options
       @recording_error = false
+      @reported = false
 
       @timer =    Heat::Timer.new
       @results =  Heat::Results.new
-      @output =   Heat::Output.new(io, verbose: options[:verbose])
+      @output =   Heat::Output.new(io, verbose: options[:verbose], rerun_command: rails_command)
     end
 
     # Starts reporting on the run.
@@ -57,15 +58,32 @@ module Minitest
       output.newline
     end
 
-    # About to start running a test. This allows a reporter to show that it is starting or that we
-    # are in the middle of a test run. Parameters required by Minitest::AbstractReporter interface.
-    def prerecord(_klass, _name); end
+    # About to start running a test. With `--verbose`, its name shows right away so it's clear which
+    # test is running when one hangs.
+    def prerecord(klass, name)
+      return unless verbose?
+
+      @announced = [klass.name, name]
+      output.test_name(*@announced)
+    end
+
+    # Records a result, and then stops the run if it failed and Rails' `--fail-fast` is on.
+    #
+    # After the run ends, Rails also records the tests that a crashed parallel process never ran.
+    # They have no time. Nothing is left to stop then, and raising would skip the report.
+    def record(result)
+      # Other threads can still be finishing tests when an early stop prints the report
+      return if @reported
+
+      record_issue(result)
+      stop_run if options[:fail_fast] && result.time && problem?(result)
+    end
 
     # Records the data from a result.
     #
     # Minitest::Result source:
     #   https://github.com/seattlerb/minitest/blob/f4f57afaeb3a11bd0b86ab0757704cb78db96cf4/lib/minitest.rb#L504
-    def record(result)
+    def record_issue(result)
       # Convert a Minitest Result into an "issue" to more consistently expose the data needed to
       # adjust the failure output to the type of failure
       issue = Heat::Issue.from_result(result)
@@ -77,7 +95,9 @@ module Minitest
       results.record(issue)
 
       # Show the marker (skip for JSON output)
-      output.marker(issue.type) unless json_output?
+      return if json_output?
+
+      verbose? ? verbose_marker(issue) : output.marker(issue.type)
     rescue StandardError => e
       @recording_error = true
       display_exception_guidance(e)
@@ -96,6 +116,7 @@ module Minitest
 
     # Outputs the summary of the run.
     def report
+      @reported = true
       timer.stop!
       warn "Nothing ran for filter: #{test_filter}" if empty_filtered_run?
 
@@ -115,6 +136,41 @@ module Minitest
     def passed? = !@recording_error && !results.problems? && !empty_filtered_run?
 
     private
+
+    def verbose? = options[:verbose] && !json_output?
+
+    # Rails 7.1 and older don't announce the tests that ran in parallel processes, and tests in
+    # threads finish out of order. Either way, the name is needed next to the result.
+    def verbose_marker(issue)
+      name = [issue.test_class, issue.test_identifier]
+
+      output.test_name(*name) unless @announced == name
+      output.execution_time(issue.execution_time)
+      output.marker(issue.type)
+      output.newline
+      @announced = nil
+    end
+
+    # Doesn't use the issue because the run also has to stop when Heat couldn't record it
+    def problem?(result)
+      !Heat::Issue.reported_failures(result).all?(Minitest::Skip)
+    end
+
+    # Minitest handles an interrupt by reporting on the tests that ran. It can't when the interrupt
+    # comes from a thread running tests in parallel after every test was handed out, so the report
+    # has to wait until Minitest is done.
+    def stop_run
+      Minitest.after_run { report unless @reported }
+      raise Interrupt
+    end
+
+    # The command that runs Rails tests, when they're running. Rails' plugin does the same check
+    # because gems that only depend on railties have this class too.
+    def rails_command
+      return unless ENV['RAILS_ENV'] || ENV['RAILS_MINITEST_PLUGIN']
+
+      ::Rails::TestUnitReporter.executable if defined?(::Rails::TestUnitReporter)
+    end
 
     def test_filter = options[:include] || options[:filter]
 

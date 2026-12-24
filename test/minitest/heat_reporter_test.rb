@@ -92,4 +92,44 @@ class Minitest::HeatReporterTest < Minitest::Test
 
     assert_nil JSON.parse(@io.string).fetch('seed')
   end
+
+  # Rails records these after the run ends, so raising would lose the report
+  def test_fail_fast_does_not_stop_for_a_test_from_a_crashed_process
+    reporter = Minitest::HeatReporter.new(@io, fail_fast: true)
+    reporter.start
+    reporter.record(unfinished_result)
+    reporter.report
+
+    assert_includes @io.string, 'result not reported'
+    refute reporter.passed?
+  end
+
+  # Tests in threads finish out of order, and Rails 7.1 doesn't announce tests in other processes
+  def test_verbose_names_every_result
+    reporter = Minitest::HeatReporter.new(@io, verbose: true)
+    reporter.prerecord(self.class, 'test_first')
+    %w[test_second test_first].each { |name| reporter.record(build_result(name, time: 0.0)) }
+    reporter.prerecord(self.class, 'test_third')
+    reporter.record(build_result('test_third', time: 0.0))
+
+    assert_equal ['test_first = test_second = 0.00 s = ·', 'test_first = 0.00 s = ·', 'test_third = 0.00 s = ·'],
+                 @io.string.gsub("#{self.class.name}#", '').lines(chomp: true)
+  end
+
+  private
+
+  def build_result(name, time: nil)
+    result = Minitest::Result.from(self.class.new(name))
+    result.time = time
+    result.source_location = [__FILE__, 1]
+    result
+  end
+
+  def unfinished_result
+    error = RuntimeError.new('result not reported')
+    error.set_backtrace([''])
+    result = build_result('test_from_a_crashed_process')
+    result.failures << Minitest::UnexpectedError.new(error)
+    result
+  end
 end

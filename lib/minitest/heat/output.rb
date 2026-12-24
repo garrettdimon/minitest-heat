@@ -26,8 +26,10 @@ module Minitest
 
       attr_reader :stream
 
-      def initialize(stream = $stdout, verbose: false)
-        @verbose = verbose
+      # @param stream [IO] where to print
+      # @param issue_options [Hash] how to show each issue, as described in `Output::Issue`
+      def initialize(stream = $stdout, **issue_options)
+        @issue_options = issue_options
         @stream = stream.tap do |str|
           # If the IO channel supports flushing the output immediately, then ensure it's enabled
           str.sync = str.respond_to?(:sync=)
@@ -70,7 +72,7 @@ module Minitest
       end
 
       def issue_details(issue)
-        print_tokens Minitest::Heat::Output::Issue.new(issue, verbose: @verbose).tokens
+        print_tokens Minitest::Heat::Output::Issue.new(issue, **@issue_options).tokens
       rescue StandardError => e
         message = "Sorry, but Minitest Heat couldn't display output for a specific failure."
         exception_guidance(message, e)
@@ -82,6 +84,11 @@ module Minitest
         print_token [:muted, "--seed=#{number}"]
         newline
       end
+
+      # Matches the format of Minitest's own `--verbose` output
+      def test_name(class_name, name) = print("#{class_name}##{name} = ")
+
+      def execution_time(seconds) = print(format('%.2f s = ', seconds))
 
       def marker(issue_type)
         print_token Minitest::Heat::Output::Marker.new(issue_type).token

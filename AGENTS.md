@@ -23,7 +23,7 @@ with `FORCE_EXCEPTIONS`, `FORCE_FAILURES`, `FORCE_SKIPS` or `FORCE_SLOWS`.
 ## Architecture
 
 - `lib/minitest/heat_plugin.rb` registers the reporter through Minitest's plugin system,
-  replacing the default progress and summary reporters, and adds `--heat-json`.
+  replacing the default progress and summary reporters and Rails' own, and adds `--heat-json`.
 - `lib/minitest/heat_reporter.rb` (`Minitest::HeatReporter`) coordinates timing, results
   and output.
 - `lib/minitest/heat/` holds the domain models: `Issue` classifies a Minitest result

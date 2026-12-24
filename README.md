@@ -36,6 +36,38 @@ Minitest.load :heat
 activate the reporter on Minitest 6. Loading the Heat plugin more than once installs
 only one reporter.
 
+### Rails
+
+On Minitest 6, load Heat in `test/test_helper.rb` after Rails' own test setup:
+
+```ruby
+require 'rails/test_help'
+Minitest.load :heat
+```
+
+Heat replaces Rails' failure output, so each failure prints once, in the report at the end of the run. Each one includes the command that runs that test again, such as `bin/rails test test/models/order_test.rb:12`. These options work with `bin/rails test`:
+
+- `--fail-fast` stops at the first error or failure, then prints the report.
+- `--verbose` prints each test's name as it starts, which shows where a run hangs. With parallel processes, Rails announces a test only after it ends.
+- `--defer-output` changes nothing, because Heat always reports at the end.
+
+`--heat-json` needs one more step on Minitest 6. Rails reads the command's options before it finishes loading `test_helper.rb`, so it rejects the option unless Heat is already loaded. Load it at the end of `config/boot.rb` instead:
+
+```ruby
+if ARGV.first == 'test'
+  require 'minitest'
+  Minitest.load :heat
+end
+```
+
+Rails prints a line such as "Running 80 tests in parallel using 8 processes" before the JSON. To save only the JSON, run the tests in one process:
+
+```bash
+PARALLEL_WORKERS=1 bin/rails test --heat-json > results.json
+```
+
+Don't combine `--heat-json` with Rails' `--profile`, which prints its table after the JSON.
+
 ## Prioritizing Your Work
 
 Minitest Heat surfaces the most impactful problems first so you can fix what matters without scrolling through noise.
