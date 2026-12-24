@@ -240,6 +240,15 @@ class Minitest::Heat::IssueTest < Minitest::Test
     end
   end
 
+  def test_summary_keeps_every_character_up_to_the_limit
+    fits = ::Minitest::Heat::Issue.new(error: true, message: 'x' * 200)
+    exceeds = ::Minitest::Heat::Issue.new(error: true, message: 'x' * 201)
+
+    refute fits.summary_shortened?
+    assert exceeds.summary_shortened?
+    assert_equal "#{'x' * 200}...", exceeds.summary
+  end
+
   private
 
   def unexpected_error_result(error)

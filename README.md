@@ -75,6 +75,14 @@ bin/rails test --seed=12345
 
 With rake, keep the equals sign. Rake treats a separate number as the name of a file.
 
+## Seeing a Whole Exception Message
+
+An exception's message can be long, so Heat shows its first line, up to 200 characters, and says when it left something out. Use `--verbose` to see all of it:
+
+```bash
+bundle exec rake test TESTOPTS="--verbose"
+```
+
 ## Configuration
 
 Minitest Heat provides configurable thresholds for identifying slow tests. By default, tests over 1.0s are considered "slow" and tests over 3.0s are "painfully slow."

@@ -2,10 +2,12 @@
 
 ### Added
 - Show the run's random seed so a failure that depends on test order can be repeated. Text output starts with a line such as `--seed=12345`, and JSON includes `seed`.
+- Show an exception's whole message with `--verbose`.
 - JSON issues include `additional_failures`, a list of the test's other failures, each with its `type`, `message` and `failure_location`. It's empty when a test failed only once.
 
 ### Fixed
 - Fail the run, and show its failures, when you press Ctrl-T on macOS or BSD to check on it before the first failure. Heat reported a passing run and exited with 0.
+- Say when an exception's message was shortened. Text output shows the first line, up to 200 characters, and used to drop the rest silently, such as a validation error's list of problems. JSON already had the whole message.
 - Show every failure when one test fails more than once. When an assertion failed and `teardown` then raised, Heat labeled the test an error, showed only the assertion's message, and never mentioned the `teardown` error. Now the error comes first and the assertion is listed beneath it. For these tests, the JSON `type`, `message` and `failure_location` describe the most serious failure instead of the first one. A test that skips and then raises in `teardown` changes the same way: it already failed the run, and now shows why.
 - Show an error whose backtrace has no line numbers, instead of saying Heat couldn't display it.
 
