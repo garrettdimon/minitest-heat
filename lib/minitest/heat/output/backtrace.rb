@@ -17,7 +17,11 @@ module Minitest
 
         def tokens
           # Iterate over the selected lines from the backtrace
-          @tokens = backtrace_locations.map { |location| backtrace_location_tokens(location) }
+          shown = backtrace_locations
+
+          @tokens = shown.zip(shown.drop(1)).map do |location, next_location|
+            [*backtrace_location_tokens(location), repetition_token(location, next_location)].compact
+          end
         end
 
         # Determines the number of lines to display from the backtrace.
@@ -61,6 +65,8 @@ module Minitest
         private
 
         def backtrace_location_tokens(location)
+          return [indentation_token, [:muted, unreadable_line(location)]] unless location.file_exists?
+
           [
             indentation_token,
             path_token(location),
@@ -89,6 +95,21 @@ module Minitest
         def most_recently_modified?(location) = backtrace_locations.size > 1 && location == locations.freshest
 
         def indentation_token = [:default, ' ' * indentation]
+
+        # Describes a line without a file on disk, such as one from Ruby itself or an `eval`
+        def unreadable_line(location)
+          return location.raw_text unless location.internal?
+
+          "ruby: #{location.raw_pathname.delete_prefix(Location::INTERNAL_PREFIX).delete_suffix('>')}:#{location.line_number}"
+        end
+
+        # Follows the last of the lines that repeat
+        def repetition_token(location, next_location)
+          repetition = location.repetition
+          return if repetition.nil? || repetition.equal?(next_location&.repetition)
+
+          [:muted, " (#{repetition})"]
+        end
 
         def path_token(location)
           # If the line is a project file, help it stand out from the backtrace noise

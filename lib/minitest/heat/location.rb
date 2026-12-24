@@ -8,23 +8,30 @@ module Minitest
     #   pathname to the file and the line number in the file, it can also include information about
     #   the containing method or block and retrieve source code for the location.
     class Location
+      INTERNAL_PREFIX = '<internal:'
       UNRECOGNIZED = '(Unrecognized File)'
       UNKNOWN_MODIFICATION_TIME = Time.at(0)
       UNKNOWN_MODIFICATION_SECONDS = -1
 
       attr_accessor :raw_pathname, :raw_line_number, :raw_container
 
+      attr_reader :raw_text, :repetition
+
       # Initialize a new Location
       #
       # @param [Pathname, String] pathname: the pathname to the file
       # @param [Integer] line_number: the line number of the location within the file
       # @param [String] container: nil the containing method or block for the issue
+      # @param [String] raw_text: nil the original line from a backtrace
+      # @param [Backtrace::Repetition] repetition: nil the loop the line is part of, if it repeats
       #
       # @return [self]
-      def initialize(pathname:, line_number:, container: nil)
+      def initialize(pathname:, line_number:, container: nil, raw_text: nil, repetition: nil)
         @raw_pathname = pathname
         @raw_line_number = line_number
         @raw_container = container
+        @raw_text = raw_text
+        @repetition = repetition
       end
 
       # Generates a formatted string describing the line of code similar to the original backtrace
@@ -139,6 +146,11 @@ module Minitest
       #
       # @return [Boolean] true if the file is the `minitest/test.rb` that's loaded
       def minitest_test_file? = pathname.to_s == Heat.minitest_test_path
+
+      # Determines if the location is within Ruby itself, which doesn't have a file to show.
+      #
+      # @return [Boolean] true if it's a method such as `Integer` that some versions of Ruby list
+      def internal? = raw_pathname.to_s.start_with?(INTERNAL_PREFIX)
 
       # Determines if a given file follows the standard approaching to naming test files.
       #

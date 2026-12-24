@@ -2,6 +2,7 @@
 
 require_relative 'backtrace/line_count'
 require_relative 'backtrace/line_parser'
+require_relative 'backtrace/repetition'
 
 module Minitest
   module Heat
@@ -29,7 +30,7 @@ module Minitest
       def locations
         return [] if raw_backtrace.nil?
 
-        @locations ||= raw_backtrace.map { |entry| Backtrace::LineParser.read(entry) }.compact
+        @locations ||= Backtrace::LineParser.read_all(raw_backtrace)
       end
 
       # The lines that ran inside the test, its `setup` or its `teardown`. Minitest calls all three

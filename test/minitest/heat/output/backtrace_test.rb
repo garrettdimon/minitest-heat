@@ -106,4 +106,35 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     # Should produce output for both lines
     assert_operator tokens.length, :>=, 1
   end
+
+  def test_follows_the_last_repeated_line_with_the_number_of_repeats
+    lines = lines_for(
+      ' +->> 1700 cycles of 2 lines:',
+      " | #{@raw_backtrace[0]}",
+      " | #{@raw_backtrace[1]}",
+      ' +-<<',
+      @raw_backtrace[1]
+    )
+
+    assert_equal([false, true, false], lines.map { |line| line.end_with?(' (part of a 2-line loop that repeats 1,700 times)') })
+  end
+
+  def test_shows_lines_without_a_file
+    lines = lines_for(
+      "<internal:kernel>:325:in 'Kernel#Integer'",
+      "<internal:/ruby/rubygems/core_ext/kernel_require.rb>:136:in 'Kernel#require'",
+      "(eval at #{__FILE__}:13):2:in 'method_name'",
+      @raw_backtrace[1]
+    )
+
+    assert_equal ['  ruby: kernel:325', '  ruby: /ruby/rubygems/core_ext/kernel_require.rb:136', "  (eval at #{__FILE__}:13):2:in 'method_name'"], lines.take(3)
+  end
+
+  private
+
+  def lines_for(*raw_backtrace)
+    locations = Minitest::Heat::Locations.new(@test_location, raw_backtrace)
+
+    ::Minitest::Heat::Output::Backtrace.new(locations).tokens.map { |line| line.map(&:last).join }
+  end
 end
