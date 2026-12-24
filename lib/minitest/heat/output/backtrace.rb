@@ -25,7 +25,7 @@ module Minitest
         def tokens
           rows = ::Minitest::Heat::Backtrace::Excerpt.new(backtrace, full: @full).rows
           _, nearest = rows.assoc(:project)
-          prepare(rows.filter_map { |kind, value| value if %i[raised project listed].include?(kind) })
+          prepare(rows)
 
           rows.map do |kind, value|
             [value.equal?(nearest) ? NEAREST : INDENTATION, *row_tokens(kind, value)]
@@ -38,12 +38,23 @@ module Minitest
         #   - If every line is from the project, repeating its folder each time is only noise.
         #   - The first line from the most recently modified file is noted, if there's another line
         #     from the project to compare it to.
-        #   - How often a loop repeats follows the last of its lines that's shown.
-        def prepare(lines)
+        #   - How often a loop repeats follows the last of its lines that's shown, or the names of its
+        #     gems if none are.
+        def prepare(rows)
+          values = rows.map(&:last)
+          lines = values.grep(::Minitest::Heat::Backtrace::Excerpt::Line)
+          gems = values.grep(::Minitest::Heat::Backtrace::Excerpt::Gems)
           project_lines = lines.select(&:project)
+
           @listed_path = project_lines.size == lines.size ? :relative_path : :absolute_path
-          @fresh_line = project_lines.find { |line| line.location.pathname == locations.freshest&.pathname } if project_lines.size > 1
-          @loop_ends = lines.to_h { |line| [line.repetition, line] }
+          @fresh_line = freshest(project_lines) if project_lines.size > 1
+          @loop_ends = [*gems, *lines].to_h { |shown| [shown.repetition, shown] }
+        end
+
+        def freshest(lines)
+          pathname = locations.freshest&.pathname
+
+          lines.find { |line| line.location.pathname == pathname }
         end
 
         def row_tokens(kind, value)
@@ -51,7 +62,7 @@ module Minitest
           when :project then [*project_tokens(value.location, :relative_path), *note_tokens(value)]
           when :raised  then [[:muted, raised_line(value)], *note_tokens(value)]
           when :listed  then [*listed_tokens(value), *note_tokens(value)]
-          when :via     then [[:muted, "via #{gem_list(value)}"]]
+          when :via     then [[:muted, "via #{gem_list(value.names)}"], *note_tokens(value)]
           when :hidden  then [[:muted, "(#{value} more of your lines, run with --verbose for the rest)"]]
           end
         end
@@ -61,6 +72,9 @@ module Minitest
         end
 
         def project_tokens(location, path_format)
+          # A test can remove a file it created before the report prints
+          return [[:muted, location.raw_text]] unless location.file_exists?
+
           source_line = location.source_code.line
 
           [

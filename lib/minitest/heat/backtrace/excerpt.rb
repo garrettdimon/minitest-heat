@@ -18,6 +18,9 @@ module Minitest
         # A line from the backtrace. Those next to the project's lines have the name of their gem.
         Line = Struct.new(:location, :repetition, :project, :gem_name)
 
+        # The names of the gems in a run of lines, and a loop among those lines if there is one
+        Gems = Struct.new(:names, :repetition)
+
         # @param backtrace [Backtrace] the crash's backtrace
         # @param full [Boolean] true for every line, even those from outside the test
         def initialize(backtrace, full: false)
@@ -28,7 +31,7 @@ module Minitest
         # What to show, in the backtrace's order. Each row has a kind and a value:
         #   - `:raised` and the Line that raised, if it's outside the project
         #   - `:project` and a Line from the project
-        #   - `:via` and the names of the gems that ran between two of those lines
+        #   - `:via` and the Gems that ran between two of those lines
         #   - `:hidden` and the number of the project's lines that were left out
         #   - `:listed` and a Line as Ruby lists it, in which case every row is
         #
@@ -61,9 +64,17 @@ module Minitest
 
         def gem_rows(group)
           raised = group.first if group.first.equal?(lines.first)
-          names = group.map(&:gem_name).uniq - [nil, GemNames::RUBY, raised&.gem_name]
+          gems = gems_after(raised, group)
 
-          [([:raised, raised] if raised), ([:via, names] if names.any?)].compact
+          [([:raised, raised] if raised), ([:via, gems] if gems.names.any?)].compact
+        end
+
+        # The gem that raised has a line of its own, so it's only named again to describe a loop
+        def gems_after(raised, group)
+          repeated = group.select(&:repetition).reject { |line| line.repetition.equal?(raised&.repetition) }
+          named = [raised&.gem_name] - repeated.map(&:gem_name)
+
+          Gems.new(group.map(&:gem_name).uniq - [nil, GemNames::RUBY, *named], repeated.last&.repetition)
         end
 
         # Ruby can list a line of the project twice in a row, such as once for `Array#each` and once

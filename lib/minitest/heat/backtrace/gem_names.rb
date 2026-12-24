@@ -10,7 +10,9 @@ module Minitest
         RUBY = 'ruby'
 
         def initialize
-          @names = Gem.loaded_specs.to_h { |name, spec| [Heat.utf8(spec.full_gem_path), name] }
+          # RubyGems can be turned off, and another thread can load a gem in the meantime
+          loaded = defined?(Gem) ? Gem.loaded_specs.dup : {}
+          @names = loaded.to_h { |name, spec| [Heat.utf8(spec.full_gem_path), name] }
           @names[Heat.utf8(RbConfig::CONFIG['rubylibdir'])] = RUBY
         end
 

@@ -12,6 +12,7 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     @original_directory = Dir.pwd
     @root = File.realpath(Dir.mktmpdir)
     @project = "#{@root}/project"
+    @loaded_specs = Gem.loaded_specs.dup
 
     GEMS.each do |name|
       write("#{@root}/gems/#{name}-1.0/lib/#{name}.rb", [])
@@ -25,7 +26,7 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
 
   def teardown
     Dir.chdir(@original_directory)
-    GEMS.each { |name| Gem.loaded_specs.delete(name) }
+    Gem.loaded_specs.replace(@loaded_specs)
     FileUtils.remove_entry(@root)
   end
 
@@ -152,6 +153,32 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     assert lines[7].end_with?('`order(8)` (part of a 10-line loop that repeats 900 times)')
     assert_equal '  (2 more of your lines, run with --verbose for the rest)', lines[8]
     assert_equal 1, lines.join.scan('repeats').size
+  end
+
+  def test_says_how_often_a_loop_within_a_gem_repeats
+    repeated = [' +->> 1700 cycles of 2 lines:', " | #{gem_line('alpha', 4)}", " | #{gem_line('alpha', 5)}", ' +-<<']
+    note = '(part of a 2-line loop that repeats 1,700 times)'
+
+    assert_equal "  via alpha #{note}", drawn(gem_line('beta', 3), *repeated, test_line(9))[1]
+    assert_equal "  via alpha #{note}", drawn(gem_line('alpha', 3), *repeated, test_line(9))[1]
+    assert_equal "  alpha: alpha.rb:4 in Alpha#call #{note}", drawn(*repeated, test_line(9)).first
+    assert_equal 2, drawn(*repeated, test_line(9)).size
+  end
+
+  def test_says_how_often_a_loop_repeats_on_a_project_line_before_a_gem
+    lines = drawn(' +->> 1700 cycles of 2 lines:', " | #{app(5)}", " | #{gem_line('alpha', 4)}", ' +-<<', test_line(9))
+
+    assert_equal([true, false, false], lines.map { |line| line.include?('repeats 1,700 times') })
+  end
+
+  def test_shows_the_original_line_when_the_file_is_gone_by_the_time_it_prints
+    write('app/generated.rb', ['generated'])
+    line = "#{@project}/app/generated.rb:1:in 'Generated#call'"
+    output = output(line, test_line(9))
+    output.backtrace.project_locations
+    File.delete('app/generated.rb')
+
+    assert_equal "▸ #{line}", output.tokens.first.map(&:last).join
   end
 
   def test_lists_what_ran_when_no_line_is_from_the_project
