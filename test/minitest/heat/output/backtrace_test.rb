@@ -179,6 +179,13 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     TEXT
   end
 
+  def test_names_the_gems_after_a_loop_that_raised_without_the_one_that_did
+    repeated = [' +->> 1700 cycles of 1 lines:', " | #{gem_line('alpha', 4)}", ' +-<<']
+    others = %w[alpha beta gamma delta].map { |name| gem_line(name, 1) }
+
+    assert_equal ['  alpha: alpha.rb:4 in Alpha#call (repeats 1,700 times)', '  via beta, gamma, delta'], drawn(*repeated, *others, test_line(9)).first(2)
+  end
+
   def test_does_not_say_a_gem_repeats_when_only_ruby_does
     repeated = [' +->> 1700 cycles of 1 lines:', " | <internal:kernel>:187:in 'Kernel#loop'", ' +-<<']
 
