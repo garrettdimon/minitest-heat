@@ -5,7 +5,8 @@ module Minitest
     # Convenience methods for determining the file and line number where the problem occurred.
     #   There are several layers of specificity to help make it easy to communicate the relative
     #   location of the failure:
-    #   - 'final' represents the final line of the backtrace regardless of where it is
+    #   - 'final' represents the final line of the backtrace regardless of where it is, except that
+    #     it skips Ruby's own methods because only some versions of Ruby list them
     #   - 'test_definition' represents where the test is defined
     #   - 'test_failure' represents the last line from the project's tests. It is further differentiated by
     #     the line where the test is defined and the actual line of code in the test that geneated
@@ -76,7 +77,7 @@ module Minitest
       #
       # @return [Location] the last location from the backtrace or the test location if a backtrace
       #   was not passed to the initializer
-      def final = backtrace.locations.any? ? backtrace.locations.first : test_definition
+      def final = backtrace.locations.find { |location| !location.internal? } || backtrace.locations.first || test_definition
     end
   end
 end

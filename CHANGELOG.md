@@ -10,8 +10,11 @@
 ### Changed
 - On Minitest 6, Heat replaces Rails' failure output, so failure details no longer appear while a Rails run is still going. They're in the report at the end. On Minitest 5 with the full `rails` gem, it already worked this way.
 - JSON's `failure_location` is your line nearest the problem, whether it's in a test or not. It used to prefer a line outside a test file, so a block in a test that failed while a helper was calling it pointed to the helper. The location is also used to order issues in text output.
+- Label a crash that Ruby's own method raised in a test, such as `Integer('x')`, a broken test on every Ruby. Ruby 3.3 and 3.4 list that method in the backtrace, so there Heat called it an error. Endless recursion inside a test file is a broken test now too. Both move from `errors` to `broken` in JSON's `statistics`, and weigh slightly less in the heat map.
 
 ### Fixed
+- Show the methods behind endless recursion once, with how many times they repeat, such as `(repeats 10,902 times)`. The backtrace printed `(Unrecognized File)` for each one, and the heat map and JSON pointed to the line that started the recursion instead of the one that repeats.
+- Name Ruby's own methods in a backtrace, such as `ruby: kernel:325`, and show the original line for code without a file, such as an `eval`. Both printed `(Unrecognized File)`.
 - Point a crash to your code when a helper wraps every test, such as a `run` method in `test_helper.rb`. The heat map listed the helper instead of the tests, and JSON's `failure_location` could name it too.
 - Name each test in the heat map when several crash on the same line of a shared `setup`, instead of repeating that line.
 - Name the file in a failure's heading when the line it points to is in a different test file.

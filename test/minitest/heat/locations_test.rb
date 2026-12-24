@@ -87,4 +87,13 @@ class Minitest::Heat::LocationsTest < Minitest::Test
 
     assert_same location.test_definition, location.most_relevant
   end
+
+  # Only Ruby 3.3 and 3.4 list their own methods, and the label shouldn't depend on that
+  def test_rubys_own_methods_do_not_hide_a_broken_test
+    internal = "<internal:kernel>:325:in 'Kernel#Integer'"
+    test_line = "#{@project_dir}/test/minitest/heat_test.rb:28:in 'method_name'"
+
+    assert_predicate Minitest::Heat::Locations.new(@test_location, [internal, test_line]), :broken_test?
+    refute_predicate Minitest::Heat::Locations.new(@test_location, [internal]), :broken_test?
+  end
 end
