@@ -69,10 +69,16 @@ module Minitest
           [([:raised, raised] if raised), ([:via, Gems.new(names, gem_loop(group.first))] if names.any?)].compact
         end
 
-        # The loop a line is part of, unless one of the project's lines can say how often it repeats
+        # The loop a line is part of, if there's a gem to name and none of the project's lines can say
+        #   how often it repeats
         def gem_loop(line)
-          @project_loops ||= lines.select(&:project).map(&:repetition).uniq
-          line.repetition unless @project_loops.include?(line.repetition)
+          @gem_loops ||= begin
+            project_lines, others = lines.partition(&:project)
+            named = others.reject { |other| [nil, GemNames::RUBY].include?(other.gem_name) }
+
+            named.to_set(&:repetition) - project_lines.map(&:repetition)
+          end
+          line.repetition if @gem_loops.include?(line.repetition)
         end
 
         # Ruby can list a line of the project twice in a row, such as once for `Array#each` and once

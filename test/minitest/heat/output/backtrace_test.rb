@@ -182,7 +182,8 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
   def test_does_not_say_a_gem_repeats_when_only_ruby_does
     repeated = [' +->> 1700 cycles of 1 lines:', " | <internal:kernel>:187:in 'Kernel#loop'", ' +-<<']
 
-    refute_includes drawn(app(5), gem_line('alpha', 1), *repeated, test_line(9)).join, 'repeats'
+    assert_equal '  via alpha', drawn(app(5), gem_line('alpha', 1), *repeated, gem_line('alpha', 2), test_line(9))[1]
+    assert_equal 3, drawn(app(5), gem_line('alpha', 1), *repeated, gem_line('alpha', 2), test_line(9)).size
   end
 
   def test_says_how_often_a_loop_repeats_on_a_project_line_rather_than_a_gem
