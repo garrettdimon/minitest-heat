@@ -15,7 +15,8 @@ module Minitest
         # The most lines to list when none of them are from the project
         LISTED_LIMIT = 20
 
-        # A line from the backtrace. Those next to the project's lines have the name of their gem.
+        # A line from the backtrace. Those from outside the project have the name of their gem, unless
+        #   the lines are listed as Ruby lists them.
         Line = Struct.new(:location, :repetition, :project, :gem_name)
 
         # The names of the gems in a run of lines, and the loop if the run is one
@@ -73,10 +74,9 @@ module Minitest
         #   of the project's lines can say how often it repeats
         def gem_loop(line)
           @gem_loops ||= begin
-            project_lines, others = lines.partition(&:project)
-            named = others.reject { |other| [nil, GemNames::RUBY].include?(other.gem_name) }
+            named = lines.reject { |other| [nil, GemNames::RUBY].include?(other.gem_name) }
 
-            named.to_set(&:repetition) - [lines.first, *project_lines].map(&:repetition)
+            named.to_set(&:repetition) - [lines.first, *lines.select(&:project)].map(&:repetition)
           end
           line.repetition if @gem_loops.include?(line.repetition)
         end
