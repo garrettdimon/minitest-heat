@@ -31,20 +31,21 @@ module Minitest
           repetition = nil
 
           entries.filter_map do |entry|
-            if (count = entry.to_s[REPETITION_START, 1])
+            entry = entry.to_s
+
+            if (count = entry[REPETITION_START, 1])
               repetition = Repetition.new(count.to_i)
-              nil
-            elsif entry == REPETITION_END
-              repetition = nil
-            else
-              repetition ? read_repeated(entry, repetition) : read(entry)
+              next
             end
+
+            repetition = nil unless entry.match?(REPETITION_PREFIX)
+            repetition ? read_repeated(entry, repetition) : read(entry)
           end
         end
 
         # Parses a line from a backtrace in order to convert it to usable components
         def self.read(raw_text, repetition: nil)
-          return nil if raw_text.nil? || raw_text.empty?
+          return nil if raw_text.nil? || raw_text.empty? || raw_text == REPETITION_END
 
           raw_pathname, raw_line_number, raw_container = raw_text.to_s.split(SEPARATOR, 3)
           raw_container = raw_container&.sub(/\Ain [`']/, '')&.delete_suffix("'")
@@ -63,8 +64,7 @@ module Minitest
           text = entry.sub(REPETITION_PREFIX, '')
           return if text == REPETITION_END || text.match?(REPETITION_START)
 
-          repetition.add(text)
-          read(text, repetition: repetition)
+          read(text, repetition: repetition) if repetition.add?(text)
         end
 
         private_class_method :read_repeated

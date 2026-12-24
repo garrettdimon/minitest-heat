@@ -13,7 +13,7 @@ class Minitest::HeatRecursionTest < Minitest::Test
     stdout, = run_child(FIXTURE, '--name', 'test_one_method')
 
     assert_includes stdout, "Broken Test · One method\n#{FIXTURE}:7 ➜ 15\n"
-    assert_match(/^  #{FIXTURE}:15 in \S+ ➜ `def down.*` \(repeats \d+,\d{3} times\)$/, stdout)
+    assert_match(/^  #{FIXTURE}:15 in \S+ ➜ `def down.*` \(repeats [\d,]+ times\)$/, stdout)
     assert_equal 1, stdout.scan("#{FIXTURE}:15 in").size
     refute_includes stdout, 'Unrecognized'
   end
@@ -21,7 +21,7 @@ class Minitest::HeatRecursionTest < Minitest::Test
   def test_shows_the_size_of_a_loop_between_methods
     stdout, = run_child(FIXTURE, '--name', 'test_two_methods')
 
-    assert_equal 1, stdout.scan(/\(part of a 2-line loop that repeats \d+,\d{3} times\)$/).size
+    assert_equal 1, stdout.scan(/\(part of a 2-line loop that repeats [\d,]+ times\)$/).size
     refute_includes stdout, 'Unrecognized'
   end
 

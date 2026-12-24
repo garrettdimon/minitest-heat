@@ -74,10 +74,18 @@ class Minitest::Heat::Backtrace::LineParserParserTest < Minitest::Test
       ]
     )
 
-    assert_equal [7, 5, 4, 5, 7], locations.map(&:line_number)
-    assert_equal 1, locations.take(4).map(&:repetition).uniq(&:object_id).size
+    assert_equal [7, 5, 4, 7], locations.map(&:line_number)
+    assert_equal 1, locations.take(3).map(&:repetition).uniq(&:object_id).size
     assert_equal 'part of a 3-line loop that repeats 1,700 times', locations.first.repetition.to_s
     assert_nil locations.last.repetition
+  end
+
+  def test_a_loop_ends_even_without_its_closing_line
+    locations = Minitest::Heat::Backtrace::LineParser.read_all(
+      [' +->> 9 cycles of 1 lines:', " | #{@filename}:23:in 'TreeTest#down'", nil, "#{@filename}:9:in 'TreeTest#test_down'"]
+    )
+
+    assert_equal(['repeats 9 times', ''], locations.map { |location| location.repetition.to_s })
   end
 
   def test_parsing_rubys_own_methods

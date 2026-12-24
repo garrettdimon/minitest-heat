@@ -8,11 +8,13 @@ module Minitest
         # @param count [Integer] the number of times the lines repeat
         def initialize(count)
           @count = count
-          @entries = []
+          @entries = Set.new
         end
 
-        # @param entry [String] a line that repeats. It can appear again in a loop within the loop.
-        def add(entry) = @entries |= [entry]
+        # @param entry [String] a line that repeats
+        #
+        # @return [self, nil] nil if the line is already part of the loop
+        def add?(entry) = @entries.add?(entry) && self
 
         # @return [String] ex. 'repeats 10,900 times' or 'part of a 4-line loop that repeats 1,701 times'
         def to_s
