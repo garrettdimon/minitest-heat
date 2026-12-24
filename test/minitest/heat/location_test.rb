@@ -192,4 +192,35 @@ class Minitest::Heat::LocationTest < Minitest::Test
     @location.raw_pathname = 'non_existent.rb'
     refute @location.file_exists?
   end
+
+  def test_folder_that_only_starts_like_the_project_is_not_the_project
+    Dir.mktmpdir do |directory|
+      root = File.join(File.realpath(directory), 'app')
+      sibling = File.join("#{root}-client", 'client.rb')
+      FileUtils.mkdir_p([root, File.dirname(sibling)])
+      FileUtils.touch(sibling)
+      @location.raw_pathname = sibling
+
+      @location.define_singleton_method(:project_root_dir) { root }
+
+      refute @location.project_file?
+    end
+  end
+
+  def test_files_are_in_a_project_run_from_the_top_folder
+    @location.raw_pathname = __FILE__
+    @location.define_singleton_method(:project_root_dir) { '/' }
+
+    assert @location.project_file?
+  end
+
+  # Such as with Bundler's path set to `.bundle`
+  def test_recognizes_minitests_test_file_when_its_installed_inside_the_project
+    @location.raw_pathname = Minitest::Heat.minitest_test_path
+    gem_folder = File.dirname(Minitest::Heat.minitest_test_path)
+    @location.define_singleton_method(:project_root_dir) { gem_folder }
+
+    assert @location.project_file?
+    assert @location.minitest_test_file?
+  end
 end

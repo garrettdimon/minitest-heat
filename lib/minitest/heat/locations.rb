@@ -11,9 +11,8 @@ module Minitest
     #     the line where the test is defined and the actual line of code in the test that geneated
     #     the failure or exception
     #   - 'source_code' represents the last line from the project's source code
-    #   - 'project' represents the last source line, but falls back to the last test line
-    #   - 'most_relevant' represents the most specific file to investigate starting with the source
-    #     code and then looking to the test code with final line of the backtrace as a fallback
+    #   - 'project' represents the last line from the project, whether it's source or test code
+    #   - 'most_relevant' represents the most specific line to investigate. It's the same as 'project'
     class Locations
       attr_reader :test_definition, :backtrace
 
@@ -44,19 +43,13 @@ module Minitest
       #   a result of a broken test
       def proper_failure? = !source_code.nil? && !broken_test?
 
-      # The file most likely to be the source of the underlying problem. Often, the most recent
+      # The line most likely to be the source of the underlying problem. Often, the most recent
       #   backtrace files will be a gem or external library that's failing indirectly as a result
       #   of a problem with local source code (not always, but frequently). In that case, the best
-      #   first place to focus is on the code you control.
+      #   first place to focus is on the code you control, starting with the line nearest the problem.
       #
-      # @return [Array] file and line number of the most likely source of the problem
-      def most_relevant
-        [
-          source_code,
-          test_failure,
-          final
-        ].compact.first
-      end
+      # @return [Location] the most likely source of the problem
+      def most_relevant = project
 
       def freshest = backtrace.recently_modified_locations.first
 

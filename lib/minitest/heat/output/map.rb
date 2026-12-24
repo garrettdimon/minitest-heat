@@ -51,13 +51,22 @@ module Minitest
         private
 
         def origination_sources(traces)
-          # 1. Only pull the traces that have proper locations
-          # 2. Sort the traces by the most recent line number so they're displayed in numeric order
-          # 3. Get the final relevant location from the trace
+          shared_origins = traces.filter_map { |trace| trace.locations.last&.to_a }.tally
+
           traces
-            .select  { |trace| trace.locations.any? }
-            .sort_by { |trace| trace.locations.last.line_number }
-            .map     { |trace| origination_location_token(trace) }
+            .filter_map { |trace| origination_location(trace, shared_origins) }
+            .sort_by(&:line_number)
+            .map { |location| origination_location_token(location) }
+        end
+
+        # The earliest project line from the backtrace—this is probably wholly incorrect in terms
+        # of what would be the most helpful line to display, but it's a start. When several tests
+        # have the same one, such as a shared `setup`, only their definitions tell them apart.
+        def origination_location(trace, shared_origins)
+          location = trace.locations.last
+          return location if location && shared_origins[location.to_a] == 1
+
+          trace.test_definition || location
         end
 
         def file_summary_tokens(hit)
@@ -67,20 +76,14 @@ module Minitest
           [*pathname_tokens, *line_number_list_tokens]
         end
 
-        def origination_location_token(trace)
-          # The earliest project line from the backtrace—this is probabyl wholly incorrect in terms
-          # of what would be the most helpful line to display, but it's a start. Otherwise, the
-          # logic will need to compare all traces for the issue and find the unique origination
-          # lines
-          location = trace.locations.last
-
+        def origination_location_token(location)
           [
             [:muted, "  #{Output::SYMBOLS[:arrow]} "],
             [:default, location.relative_filename],
             [:muted, ':'],
             [:default, location.line_number],
             [:muted, " in #{location.container}"],
-            [:muted, " #{Output::SYMBOLS[:arrow]} `#{location.source_code.line.strip}`"]
+            [:muted, " #{Output::SYMBOLS[:arrow]} `#{location.source_code.line&.strip || '(source unavailable)'}`"]
           ]
         end
 

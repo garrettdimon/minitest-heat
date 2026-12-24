@@ -9,8 +9,13 @@
 
 ### Changed
 - On Minitest 6, Heat replaces Rails' failure output, so failure details no longer appear while a Rails run is still going. They're in the report at the end. On Minitest 5 with the full `rails` gem, it already worked this way.
+- JSON's `failure_location` is your line nearest the problem, whether it's in a test or not. It used to prefer a line outside a test file, so a block in a test that failed while a helper was calling it pointed to the helper. The location is also used to order issues in text output.
 
 ### Fixed
+- Point a crash to your code when a helper wraps every test, such as a `run` method in `test_helper.rb`. The heat map listed the helper instead of the tests, and JSON's `failure_location` could name it too.
+- Name each test in the heat map when several crash on the same line of a shared `setup`, instead of repeating that line.
+- Name the file in a failure's heading when the line it points to is in a different test file.
+- Treat a folder whose name only starts like the project's, such as `app-client` beside `app`, as outside the project.
 - Fail the run, and show its failures, when you press Ctrl-T on macOS or BSD to check on it before the first failure. Heat reported a passing run and exited with 0.
 - Print each failure once in Rails on Minitest 6, instead of once from Rails and once from Heat. On Minitest 5, this happened only when Rails' plugin loaded before Heat's, and Rails' text then got into `--heat-json` too.
 - Make `--fail-fast` work in Rails. When Heat's plugin loaded before Rails', as on Minitest 5 with the full `rails` gem, the option was ignored. Otherwise, the run stopped but Heat's report left out the failure.

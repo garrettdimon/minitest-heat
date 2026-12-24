@@ -5,7 +5,7 @@ require 'test_helper'
 class Minitest::Heat::BacktraceTest < Minitest::Test
   def setup
     project_dir = Dir.pwd
-    gem_dir = Gem.dir
+    runner = Minitest::Heat.minitest_test_path
 
     @source_code_line = "#{project_dir}/lib/minitest/heat.rb:29:in `method_name'"
     @test_line = "#{project_dir}/test/minitest/heat_test.rb:27:in `other_method_name'"
@@ -13,9 +13,9 @@ class Minitest::Heat::BacktraceTest < Minitest::Test
     @raw_backtrace = [
       @source_code_line,
       @test_line,
-      "#{gem_dir}/gems/minitest-5.14.4/lib/minitest/test.rb:98:in `block (3 levels) in run'",
-      "#{gem_dir}/gems/minitest-5.14.4/lib/minitest/test.rb:195:in `capture_exceptions'",
-      "#{gem_dir}/gems/minitest-5.14.4/lib/minitest/test.rb:95:in `block (2 levels) in run'"
+      "#{runner}:98:in `block (3 levels) in run'",
+      "#{runner}:195:in `capture_exceptions'",
+      "#{runner}:95:in `block (2 levels) in run'"
     ]
     @key_file = @raw_backtrace.first.split(':').first
 
@@ -53,5 +53,44 @@ class Minitest::Heat::BacktraceTest < Minitest::Test
   def test_keeping_only_test_locations
     assert_equal 1, @backtrace.test_locations.size
     refute_equal @backtrace.project_locations, @backtrace.test_locations
+  end
+
+  # Such as a helper that wraps every test's `run`
+  def test_leaves_out_lines_from_around_the_test
+    backtrace = Minitest::Heat::Backtrace.new([*@raw_backtrace, @source_code_line])
+
+    assert_equal 6, backtrace.locations.size
+    assert_equal backtrace.locations.take(2), backtrace.inside_test
+    assert_equal backtrace.locations.take(2), backtrace.project_locations
+  end
+
+  # Ruby blames the method that was called, so `super(1)` in a `setup` starts in Minitest's own file
+  def test_keeps_the_line_that_called_minitest_with_the_wrong_arguments
+    backtrace = Minitest::Heat::Backtrace.new([@raw_backtrace.last, *@raw_backtrace, @source_code_line])
+
+    assert_equal backtrace.locations.take(3), backtrace.inside_test
+    assert_equal backtrace.locations[1, 2], backtrace.project_locations
+  end
+
+  def test_keeps_lines_past_another_gems_file_with_the_same_name
+    gem_line = "#{Gem.dir}/gems/example-1.0/lib/minitest/test.rb:5:in `call'"
+    backtrace = Minitest::Heat::Backtrace.new([@source_code_line, gem_line, *@raw_backtrace.drop(1)])
+
+    assert_equal backtrace.locations.take(3), backtrace.inside_test
+  end
+
+  # A background thread's backtrace never reaches Minitest
+  def test_uses_every_line_when_none_are_from_minitest
+    backtrace = Minitest::Heat::Backtrace.new([@source_code_line, @test_line])
+
+    assert_equal backtrace.locations, backtrace.inside_test
+  end
+
+  def test_no_project_lines_when_only_a_gem_ran_inside_the_test
+    gem_line = "#{Gem.dir}/gems/example-1.0/lib/example.rb:5:in `setup'"
+    backtrace = Minitest::Heat::Backtrace.new([gem_line, *@raw_backtrace.drop(2), @source_code_line])
+
+    assert_equal backtrace.locations.take(1), backtrace.inside_test
+    assert_empty backtrace.project_locations
   end
 end
