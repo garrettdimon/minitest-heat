@@ -58,23 +58,24 @@ class Minitest::Heat::Backtrace::LineParserParserTest < Minitest::Test
     assert_equal(['repeats 10,902 times', ''], locations.map { |location| location.repetition.to_s })
   end
 
-  # Copied from Minitest 6.1.0, where one loop can hold another
+  # In Minitest's format, where one loop can hold another and a line can appear twice in a loop
   def test_reading_a_loop_within_a_loop
     locations = Minitest::Heat::Backtrace::LineParser.read_all(
       [
-        ' +->> 1700 cycles of 5 lines:',
+        ' +->> 1700 cycles of 6 lines:',
         " | #{@filename}:7:in 'TreeTest#hop'",
         " | #{@filename}:5:in 'TreeTest#walk'",
         ' |  +->> 4 cycles of 1 lines:',
         " |  | #{@filename}:4:in 'TreeTest#walk'",
         ' |  +-<<',
+        " | #{@filename}:5:in 'TreeTest#walk'",
         ' +-<<',
         "#{@filename}:7:in 'TreeTest#hop'"
       ]
     )
 
-    assert_equal [7, 5, 4, 7], locations.map(&:line_number)
-    assert_equal 1, locations.take(3).map(&:repetition).uniq(&:object_id).size
+    assert_equal [7, 5, 4, 5, 7], locations.map(&:line_number)
+    assert_equal 1, locations.take(4).map(&:repetition).uniq(&:object_id).size
     assert_equal 'part of a 3-line loop that repeats 1,700 times', locations.first.repetition.to_s
     assert_nil locations.last.repetition
   end

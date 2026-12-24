@@ -20,8 +20,8 @@ module Minitest
         REPETITION_END = ' +-<<'
         REPETITION_PREFIX = /\A(?: \| )+/
 
-        # Ruby's own methods don't have a file, such as `<internal:kernel>:325:in 'Kernel#Integer'`
-        INTERNAL_PATH = /\A<internal:[^>]*>/
+        # The first colon in `<internal:kernel>:325:in 'Kernel#Integer'` is part of the path
+        SEPARATOR = /(?<!\A<internal):/
 
         # Parses every line from a backtrace, including the ones Minitest shortened
         # @param entries [Array<String>] the backtrace's lines
@@ -32,7 +32,7 @@ module Minitest
 
           entries.filter_map do |entry|
             if (count = entry.to_s[REPETITION_START, 1])
-              repetition = Repetition.new(Integer(count))
+              repetition = Repetition.new(count.to_i)
               nil
             elsif entry == REPETITION_END
               repetition = nil
@@ -46,7 +46,7 @@ module Minitest
         def self.read(raw_text, repetition: nil)
           return nil if raw_text.nil? || raw_text.empty?
 
-          raw_pathname, raw_line_number, raw_container = split(raw_text.to_s)
+          raw_pathname, raw_line_number, raw_container = raw_text.to_s.split(SEPARATOR, 3)
           raw_container = raw_container&.sub(/\Ain [`']/, '')&.delete_suffix("'")
 
           ::Minitest::Heat::Location.new(
@@ -67,14 +67,7 @@ module Minitest
           read(text, repetition: repetition)
         end
 
-        def self.split(text)
-          internal_path = text[INTERNAL_PATH]
-          return text.split(':', 3) unless internal_path
-
-          [internal_path, *text.delete_prefix("#{internal_path}:").split(':', 2)]
-        end
-
-        private_class_method :read_repeated, :split
+        private_class_method :read_repeated
       end
     end
   end
