@@ -89,6 +89,12 @@ class Minitest::Heat::Backtrace::LineParserParserTest < Minitest::Test
     assert_equal(['repeats 9 times', ''], locations.map { |location| location.repetition.to_s })
   end
 
+  def test_a_line_that_only_resembles_a_closing_line_is_kept
+    line = 'app/views/index.html:12:in render +-<<'
+
+    assert_equal [line], Minitest::Heat::Backtrace::LineParser.read_all([line]).map(&:raw_text)
+  end
+
   def test_parsing_rubys_own_methods
     location = Minitest::Heat::Backtrace::LineParser.read("<internal:kernel>:325:in 'Kernel#Integer'")
 

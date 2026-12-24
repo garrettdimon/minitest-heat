@@ -17,7 +17,7 @@ module Minitest
         #    |  +-<<
         #    +-<<
         REPETITION_START = /\A \+->> (\d+) cycles of \d+ lines:\z/
-        REPETITION_END = / \+-<<\z/
+        REPETITION_END = /\A(?: \| )* \+-<<\z/
         REPETITION_PREFIX = /\A(?: \| )+/
 
         # The first colon in `<internal:kernel>:325:in 'Kernel#Integer'` is part of the path
