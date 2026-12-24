@@ -74,7 +74,7 @@ class Minitest::Heat::BacktraceTest < Minitest::Test
 
   def test_keeps_lines_past_another_gems_file_with_the_same_name
     gem_line = "#{Gem.dir}/gems/example-1.0/lib/minitest/test.rb:5:in `call'"
-    backtrace = Minitest::Heat::Backtrace.new([gem_line, *@raw_backtrace])
+    backtrace = Minitest::Heat::Backtrace.new([@source_code_line, gem_line, *@raw_backtrace.drop(1)])
 
     assert_equal backtrace.locations.take(3), backtrace.inside_test
   end
