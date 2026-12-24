@@ -9,10 +9,12 @@ module Minitest
 
         # @param issue [Heat::Issue] the issue to show
         # @param verbose [Boolean] true to show all of an exception's message
+        # @param full_backtrace [Boolean] true to show every line of an exception's backtrace
         # @param rerun_command [String, nil] the command that runs a test when it's given a location
-        def initialize(issue, verbose: false, rerun_command: nil)
+        def initialize(issue, verbose: false, full_backtrace: false, rerun_command: nil)
           @issue = issue
           @verbose = verbose
+          @full_backtrace = full_backtrace
           @rerun_command = rerun_command
           @locations = issue.locations
         end
@@ -193,7 +195,7 @@ module Minitest
         end
 
         def backtrace_tokens
-          @backtrace_tokens ||= ::Minitest::Heat::Output::Backtrace.new(locations).tokens
+          @backtrace_tokens ||= ::Minitest::Heat::Output::Backtrace.new(locations, full: @full_backtrace).tokens
         end
 
         # The string to use to describe the failure type when displaying results/

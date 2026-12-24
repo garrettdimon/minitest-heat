@@ -1,0 +1,80 @@
+# frozen_string_literal: true
+
+require_relative 'gem_names'
+
+module Minitest
+  module Heat
+    class Backtrace
+      # Picks what to show from a crash: the project's lines nearest to it and the test's own line,
+      #   with the gems that ran between them as context
+      class Highlights
+        # The most project lines to show, not counting the test's line
+        LIMIT = 8
+
+        # A line from the backtrace. Lines outside the project have the name of their gem.
+        Line = Struct.new(:location, :repetition, :project, :gem_name)
+
+        # @param backtrace [Backtrace] the crash's backtrace
+        def initialize(backtrace)
+          @backtrace = backtrace
+        end
+
+        # What to show, in the backtrace's order. Each row has a kind and a value:
+        #   - `:raised` and the Line that raised, if it's outside the project
+        #   - `:project` and a Line from the project
+        #   - `:via` and the names of the gems that ran between two of those lines
+        #   - `:hidden` and the number of the project's lines that were left out
+        #
+        # @return [Array<Array(Symbol, Object)>] empty if none of the project's lines ran in the test
+        def rows
+          project_lines = lines.select(&:project)
+          return [] if project_lines.empty?
+
+          test_line = project_lines.last
+          hidden = project_lines.size - LIMIT - 1
+          return rows_through(test_line) unless hidden.positive?
+
+          [*rows_through(project_lines[LIMIT - 1]), [:hidden, hidden], [:project, test_line]]
+        end
+
+        private
+
+        def rows_through(last_line)
+          lines
+            .take(lines.index(last_line) + 1)
+            .chunk_while { |line, next_line| line.project == next_line.project }
+            .flat_map { |group| group.first.project ? group.map { |line| [:project, line] } : gem_rows(group) }
+        end
+
+        def gem_rows(group)
+          raised = group.first if group.first.equal?(lines.first)
+          names = group.map(&:gem_name).uniq - [nil, GemNames::RUBY, raised&.gem_name]
+
+          [([:raised, raised] if raised), ([:via, names] if names.any?)].compact
+        end
+
+        # Ruby can list a line of the project twice in a row, such as once for `Array#each` and once
+        #   for the method that calls it. The second one names the project's method.
+        def lines
+          @lines ||= @backtrace.inside_test.chunk_while { |location, other| same_project_line?(location, other) }.map do |same|
+            location = same.last
+
+            Line.new(location, same.filter_map(&:repetition).last, project?(location), (gem_names.name(location) unless project?(location)))
+          end
+        end
+
+        def same_project_line?(location, other)
+          project?(location) && project?(other) && location.to_a == other.to_a
+        end
+
+        # Checking each location again would look for its file on disk every time
+        def project?(location)
+          @project_locations ||= Set.new.compare_by_identity.merge(@backtrace.project_locations)
+          @project_locations.include?(location)
+        end
+
+        def gem_names = (@gem_names ||= GemNames.new)
+      end
+    end
+  end
+end

@@ -5,160 +5,128 @@ module Minitest
     class Output
       # Builds the collection of tokens for displaying a backtrace when an exception occurs
       class Backtrace
-        DEFAULT_INDENTATION_SPACES = 2
+        # How many lines to show when none of them are from the project
+        LINE_COUNT = 20
 
-        attr_accessor :locations, :backtrace
+        # How many gems to name on one line
+        GEM_COUNT = 3
 
-        def initialize(locations)
+        INDENTATION = [:default, '  '].freeze
+        NEAREST = [:error, '▸ '].freeze
+
+        attr_reader :locations, :backtrace
+
+        # @param locations [Heat::Locations] the locations of the crash
+        # @param full [Boolean] true to show every line, even those from outside the test
+        def initialize(locations, full: false)
           @locations = locations
           @backtrace = locations.backtrace
-          @tokens = []
+          @full = full
         end
 
+        # The project's lines, with the gems between them as context. It's the lines as Ruby lists
+        #   them if every line was asked for, or if there's nothing from the project to point to.
+        #
+        # @return [Array<Array>] the tokens for each line of output
         def tokens
-          # Iterate over the selected lines from the backtrace
-          shown = backtrace_locations
+          rows = @full ? [] : ::Minitest::Heat::Backtrace::Highlights.new(backtrace).rows
 
-          @tokens = shown.zip(shown.drop(1)).map do |location, next_location|
-            [*backtrace_location_tokens(location), repetition_token(location, next_location)].compact
-          end
-        end
-
-        # Determines the number of lines to display from the backtrace.
-        #
-        # @return [Integer] the number of lines to limit the backtrace to
-        # Defined as a method instead of using the constant directly in order to easily support
-        # adding options for controlling how many lines are displayed from a backtrace.
-        #
-        # For example, instead of a fixed number, the backtrace could dynamically calculate how
-        # many lines it should displaye in order to get to the origination point. Or it could have
-        # a default, but inteligently go back further if the backtrace meets some criteria for
-        # displaying more lines.
-        def line_count = ::Minitest::Heat::Backtrace::LineCount.new(backtrace.inside_test).limit
-
-        # A subset of parsed lines from the backtrace.
-        #
-        # @return [Array<Location>] the backtrace locations determined to be most relevant to the
-        #   context of the underlying issue
-        def backtrace_locations
-          # This could eventually have additional intelligence to determine what lines are most
-          # relevant for a given type of issue. For now, it simply takes the line numbers, but the
-          # idea is that long-term, it could adjust that on the fly to keep the line count as low
-          # as possible but expand it if necessary to ensure enough context is displayed.
-          #
-          # - If there's no clear cut details about the source of the error from within the project,
-          #   it could display the entire backtrace without filtering anything.
-          # - It could scan the backtrace to the first appearance of project files and then display
-          #   all of the lines that occurred after that instance
-          # - It could filter the lines differently whether the issue originated from a test or from
-          #   the source code.
-          # - It could allow supporting a "compact" or "robust" reporter style so that someone on
-          #   a smaller screen could easily reduce the information shown so that the results could
-          #   be higher density even if it means truncating some occasionally useful details
-          # - It could be smarter about displaying context/guidance when the full backtrace is from
-          #   outside the project's code
-          #
-          # But for now. It just grabs some lines.
-          backtrace.inside_test.take(line_count)
+          rows.empty? ? listed_tokens : highlighted_tokens(rows)
         end
 
         private
 
-        def backtrace_location_tokens(location)
-          return [indentation_token, [:muted, unreadable_line(location)]] unless location.file_exists?
+        def listed_tokens
+          shown = @full ? backtrace.locations : backtrace.inside_test.first(LINE_COUNT)
+          lines = shown.map do |location|
+            ::Minitest::Heat::Backtrace::Highlights::Line.new(location, location.repetition, location.project_file?)
+          end
+          # If every line is from the project, repeating its folder each time is only noise
+          path_format = lines.all?(&:project) ? :relative_path : :absolute_path
+          find_noted_lines(lines)
+
+          lines.map do |line|
+            text = line.project ? project_tokens(line.location, path_format) : [[:muted, outside_line(line.location)]]
+            [INDENTATION, *text, *note_tokens(line)]
+          end
+        end
+
+        def highlighted_tokens(rows)
+          lines = rows.filter_map { |kind, value| value if %i[raised project].include?(kind) }
+          nearest = lines.find(&:project)
+          find_noted_lines(lines)
+
+          rows.map do |kind, value|
+            [value.equal?(nearest) ? NEAREST : INDENTATION, *row_tokens(kind, value)]
+          end
+        end
+
+        def row_tokens(kind, value)
+          case kind
+          when :project then [*project_tokens(value.location, :relative_path), *note_tokens(value)]
+          when :raised  then [[:muted, raised_line(value)], *note_tokens(value)]
+          when :via     then [[:muted, "via #{gem_list(value)}"]]
+          when :hidden  then [[:muted, "(#{value} more of your lines, run with --verbose for the rest)"]]
+          end
+        end
+
+        def project_tokens(location, path_format)
+          source_line = location.source_code.line
 
           [
-            indentation_token,
-            path_token(location),
-            *file_and_line_number_tokens(location),
-            containining_element_token(location),
-            source_code_line_token(location),
-            most_recently_modified_token(location)
-          ].compact
-        end
-
-        # Determines if all lines to be displayed are from within the project directory
-        #
-        # @return [Boolean] true if all lines of the backtrace being displayed are from the project
-        def all_backtrace_from_project? = backtrace_locations.all?(&:project_file?)
-
-        # Determines if the file referenced by a backtrace line is the most recently modified file
-        #   of all the files referenced in the visible backtrace locations.
-        #
-        # @param [Location] location the location to examine
-        #
-        # @return [<type>] <description>
-        #
-        # If there's more than one line being displayed (otherwise, with one line, of course it's
-        # the most recently modified because there_aren't any others) and the current line is the
-        # same as the freshest location in the backtrace
-        def most_recently_modified?(location) = backtrace_locations.size > 1 && location == locations.freshest
-
-        def indentation_token = [:default, ' ' * indentation]
-
-        # Describes a line without a file on disk, such as one from Ruby itself or an `eval`
-        def unreadable_line(location)
-          return location.raw_text unless location.internal?
-
-          "ruby: #{location.raw_pathname.delete_prefix(Location::INTERNAL_PREFIX).delete_suffix('>')}:#{location.line_number}"
-        end
-
-        # Follows the last of the lines that repeat
-        def repetition_token(location, next_location)
-          repetition = location.repetition
-          return if repetition.nil? || repetition.equal?(next_location&.repetition)
-
-          [:muted, " (#{repetition})"]
-        end
-
-        def path_token(location)
-          # If the line is a project file, help it stand out from the backtrace noise
-          style = location.project_file? ? :default : :muted
-
-          # If *all* of the backtrace lines are from the project, no point in the added redundant
-          # noise of showing the project root directory over and over again
-          path_format = all_backtrace_from_project? ? :relative_path : :absolute_path
-
-          [style, location.send(path_format)]
-        end
-
-        def file_and_line_number_tokens(location)
-          style = location.to_s.include?(Heat.project_root) ? :bold : :muted
-          [
-            [style, location.filename],
+            [:default, location.public_send(path_format)],
+            [:bold, location.filename],
             [:muted, ':'],
-            [style, location.line_number]
+            [:bold, location.line_number],
+            [:muted, "#{container(location)} #{Output::SYMBOLS[:arrow]} `#{source_line&.strip || '(source unavailable)'}`"]
           ]
         end
 
-        def source_code_line_token(location)
-          return nil unless location.project_file?
+        # Describes a line from a gem, from Ruby itself, or without a file on disk, such as an `eval`
+        def outside_line(location)
+          return ruby_line(location) if location.internal?
+          return location.raw_text unless location.file_exists?
 
-          source_line = location.source_code.line
-          [:muted, " #{Output::SYMBOLS[:arrow]} `#{source_line&.strip || '(source unavailable)'}`"]
+          "#{location.absolute_filename}:#{location.line_number}"
         end
 
-        def containining_element_token(location)
-          return nil if !location.project_file? || location.container.nil? || location.container.empty?
+        def raised_line(line)
+          location = line.location
+          return outside_line(location) if line.gem_name.nil? || location.internal?
 
-          [:muted, " in #{location.container}"]
+          "#{line.gem_name}: #{location.filename}:#{location.line_number}#{container(location)}"
         end
 
-        def most_recently_modified_token(location)
-          return nil unless most_recently_modified?(location)
+        def ruby_line(location)
+          name = location.raw_pathname.delete_prefix(Location::INTERNAL_PREFIX).delete_suffix('>')
 
-          [:default, " #{Output::SYMBOLS[:middot]} Most Recently Modified File"]
+          "ruby: #{name}:#{location.line_number}#{container(location)}"
         end
 
-        # The number of spaces each line of code should be indented. Currently defaults to 2 in
-        #   order to provide visual separation between test failures, but in the future, it could
-        #   be configurable in order to save horizontal space and create more compact output. For
-        #   example, it could be smart based on line length and total available horizontal terminal
-        #   space, or there could be higher-level "display" setting that could have a `:compact`
-        #   option that would reduce the space used.
-        #
-        # @return [type] [description]
-        def indentation = DEFAULT_INDENTATION_SPACES
+        def container(location)
+          " in #{location.raw_container}" unless location.raw_container.to_s.empty?
+        end
+
+        def gem_list(names)
+          more = names.size - GEM_COUNT
+
+          "#{names.first(GEM_COUNT).join(', ')}#{" and #{more} more" if more.positive?}"
+        end
+
+        # Finds the lines to add a note to: the first one from the most recently modified file, if
+        #   there's another line to compare it to, and the last one that's shown from each loop
+        def find_noted_lines(lines)
+          project_lines = lines.select(&:project)
+          @fresh_line = project_lines.find { |line| line.location.pathname == locations.freshest&.pathname } if project_lines.size > 1
+          @loop_ends = lines.to_h { |line| [line.repetition, line] }
+        end
+
+        def note_tokens(line)
+          notes = []
+          notes << [:muted, " (#{line.repetition})"] if line.repetition && line.equal?(@loop_ends[line.repetition])
+          notes << [:default, " #{Output::SYMBOLS[:middot]} Most Recently Modified File"] if line.equal?(@fresh_line)
+          notes
+        end
       end
     end
   end

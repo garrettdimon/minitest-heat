@@ -80,6 +80,14 @@ class Minitest::HeatRailsTest < Minitest::Test
     refute_includes run_fixture('skip').first, "\nnot ready\n"
   end
 
+  def test_backtrace_shows_every_line_without_whole_messages
+    stdout, = run_fixture('long_error', '--backtrace')
+
+    assert_includes stdout, "\n  #{Minitest::Heat.minitest_test_path}:"
+    refute_includes stdout, "\nsecond line"
+    refute_includes run_fixture('long_error').first, Minitest::Heat.minitest_test_path
+  end
+
   private
 
   def run_fixture(scenario, *, env: {})

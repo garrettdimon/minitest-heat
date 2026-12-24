@@ -86,6 +86,21 @@ Issues are displayed in priority order—you'll always see the most critical pro
 
 You never see skips or slow tests when there are real problems. This keeps you focused on what actually needs fixing.
 
+### Where a Crash Happened
+
+When a test raises an exception, `▸` marks your line nearest the crash. The rest of your lines follow it, down to the one in the test, with the gems that ran between them:
+
+```text
+  redis-client: connection_mixin.rb:36 in RedisClient::ConnectionMixin#call
+  via sidekiq
+▸ app/models/purge_queue.rb:56 in block in PurgeQueue.add ➜ `conn.sadd(queue_name, urls)`
+  via sidekiq, connection_pool
+  app/models/purge_queue.rb:55 in PurgeQueue.add ➜ `Sidekiq.redis do |conn|`
+  test/models/purge_queue_test.rb:10 in PurgeQueueTest#test_add ➜ `PurgeQueue.add(url)` · Most Recently Modified File
+```
+
+A long crash shows up to eight of your lines plus the test's, and says how many it left out. Use `--verbose`, or `--backtrace` in Rails, to see every line.
+
 ### The Heat Map
 
 After listing individual issues, the heat map shows where problems are concentrated across your codebase:
@@ -107,9 +122,9 @@ bin/rails test --seed=12345
 
 With rake, keep the equals sign. Rake treats a separate number as the name of a file.
 
-## Seeing a Whole Exception Message
+## Seeing a Whole Exception
 
-An exception's message can be long, so Heat shows its first line, up to 200 characters, and says when it left something out. Use `--verbose` to see all of it:
+An exception's message can be long, so Heat shows its first line, up to 200 characters, and says when it left something out. Use `--verbose` to see all of it, and every line of the backtrace:
 
 ```bash
 bundle exec rake test TESTOPTS="--verbose"

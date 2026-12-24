@@ -43,7 +43,7 @@ module Minitest
 
       @timer =    Heat::Timer.new
       @results =  Heat::Results.new
-      @output =   Heat::Output.new(io, verbose: options[:verbose], rerun_command: rails_command)
+      @output =   Heat::Output.new(io, verbose: options[:verbose], full_backtrace: full_backtrace?, rerun_command: rails_command)
     end
 
     # Starts reporting on the run.
@@ -138,6 +138,9 @@ module Minitest
     private
 
     def verbose? = options[:verbose] && !json_output?
+
+    # Rails' `--backtrace` option asks for the complete backtrace, but not for whole messages
+    def full_backtrace? = options[:verbose] || options[:full_backtrace]
 
     # Rails 7.1 and older don't announce the tests that ran in parallel processes, and tests in
     # threads finish out of order. Either way, the name is needed next to the result.
