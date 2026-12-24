@@ -6,17 +6,23 @@ module Minitest
   module Heat
     class Backtrace
       # Picks what to show from a crash: the project's lines nearest to it and the test's own line,
-      #   with the gems that ran between them as context
-      class Highlights
+      #   with the gems that ran between them as context. It's the lines as Ruby lists them if every
+      #   line was asked for, or if there's nothing from the project to point to.
+      class Excerpt
         # The most project lines to show, not counting the test's line
         LIMIT = 8
 
-        # A line from the backtrace. Lines outside the project have the name of their gem.
+        # The most lines to list when none of them are from the project
+        LISTED_LIMIT = 20
+
+        # A line from the backtrace. Those next to the project's lines have the name of their gem.
         Line = Struct.new(:location, :repetition, :project, :gem_name)
 
         # @param backtrace [Backtrace] the crash's backtrace
-        def initialize(backtrace)
+        # @param full [Boolean] true for every line, even those from outside the test
+        def initialize(backtrace, full: false)
           @backtrace = backtrace
+          @full = full
         end
 
         # What to show, in the backtrace's order. Each row has a kind and a value:
@@ -24,11 +30,14 @@ module Minitest
         #   - `:project` and a Line from the project
         #   - `:via` and the names of the gems that ran between two of those lines
         #   - `:hidden` and the number of the project's lines that were left out
+        #   - `:listed` and a Line as Ruby lists it, in which case every row is
         #
-        # @return [Array<Array(Symbol, Object)>] empty if none of the project's lines ran in the test
+        # @return [Array<Array(Symbol, Object)>]
         def rows
+          return listed_rows(@backtrace.locations) if @full
+
           project_lines = lines.select(&:project)
-          return [] if project_lines.empty?
+          return listed_rows(@backtrace.inside_test.first(LISTED_LIMIT)) if project_lines.empty?
 
           test_line = project_lines.last
           hidden = project_lines.size - LIMIT - 1
@@ -38,6 +47,10 @@ module Minitest
         end
 
         private
+
+        def listed_rows(locations)
+          locations.map { |location| [:listed, Line.new(location, location.repetition, location.project_file?)] }
+        end
 
         def rows_through(last_line)
           lines

@@ -16,10 +16,9 @@ module Minitest
 
         # @param location [Location] a line outside the project
         #
-        # @return [String, nil] the gem's name, `ruby` for Ruby's own code, the name of the file's
-        #   folder if it isn't in a gem, or nil if there's no file
+        # @return [String, nil] the gem's name, `ruby` for Ruby's standard library, the name of the
+        #   file's folder if it isn't in a gem, or nil if there's no file
         def name(location)
-          return RUBY if location.internal?
           return unless location.file_exists?
 
           pathname = location.pathname

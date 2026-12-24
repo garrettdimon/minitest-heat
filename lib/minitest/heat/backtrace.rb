@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'backtrace/highlights'
+require_relative 'backtrace/excerpt'
 require_relative 'backtrace/line_parser'
 require_relative 'backtrace/repetition'
 
