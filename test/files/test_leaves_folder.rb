@@ -33,7 +33,7 @@ class LeavesFolderTest < Minitest::Test
     flunk 'failed after leaving'
   end
 
-  # Only this test lowers the threshold, so the others never count as slow on a busy machine
+  # Only this test lowers the threshold, so runs without it keep the normal one on a busy machine
   def test_2_slow
     Minitest::Heat.configure { |config| config.slow_threshold = 0.0 }
   end

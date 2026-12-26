@@ -35,15 +35,15 @@ module Minitest
         # Focus on the relevant issues based on most significant problems. i.e. If there are
         # legitimate failures or errors, skips and slows aren't relevant. That has to happen before
         # the list is shortened, or files with only skips and slows take the place of failing ones.
+        #
+        # Files rank only by the issues shown for them, and equal ones by path. Otherwise, issues
+        # that aren't shown, or the order the tests ran in, would decide which files get listed.
         def relevant_files
-          types = counted_issue_types
-          files = results.heat_map.hot_files.select { |hit| relevant_issue_types?(hit) }
+          types = relevant_issue_types
+          files = results.heat_map.hits.values.select { |hit| relevant_issue_types?(hit) }
 
-          files.sort_by.with_index { |hit, index| [-hit.weight(types), index] }
+          files.sort_by { |hit| [-hit.weight(types), hit.pathname.to_s] }
         end
-
-        # When something failed, a file's skips and slow tests don't make it a bigger problem
-        def counted_issue_types = results.problems? ? relevant_issue_types : Heat::Hit::WEIGHTS.keys
 
         def unlisted_files_tokens(count)
           return [] unless count.positive?
@@ -123,7 +123,7 @@ module Minitest
 
         # @return [Array<Array>] each line number with more than one issue, in order, with its traces
         def repeated_lines(hit)
-          types = counted_issue_types
+          types = relevant_issue_types
 
           hit.lines
              .transform_values { |traces| traces.select { |trace| types.include?(trace.type) } }

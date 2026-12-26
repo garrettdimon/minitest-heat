@@ -183,11 +183,33 @@ class Minitest::Heat::Output::MapTest < Minitest::Test
     assert_equal 2, map_text('mixed.rb' => %i[failure error skipped]).scan('  ➜ ').size
   end
 
-  def test_ranks_files_by_every_issue_when_nothing_failed
-    text = map_text('skipping.rb' => [:skipped] * 2, 'mixed.rb' => [:skipped, *[:painful] * 3])
+  def test_ranks_files_by_skips_alone_when_nothing_failed
+    text = map_text('mixed.rb' => [:skipped, *[:painful] * 3], 'skipping.rb' => [:skipped] * 2)
 
-    assert_operator text.index('mixed.rb'), :<, text.index('skipping.rb')
-    assert_equal 6, text.scan('  ➜ ').size
+    assert_operator text.index('skipping.rb'), :<, text.index('mixed.rb')
+    assert_equal 2, text.scan('  ➜ ').size
+  end
+
+  def test_ranks_slow_files_when_nothing_failed_or_skipped
+    text = map_text('slow.rb' => [:slow] * 3, 'painful.rb' => [:painful])
+
+    assert_operator text.index('painful.rb'), :<, text.index('slow.rb')
+  end
+
+  def test_orders_equal_files_by_path_whatever_else_they_have
+    files = { 'c.rb' => %i[failure skipped skipped], 'a.rb' => [:failure], 'b.rb' => %i[failure painful] }
+
+    files.to_a.permutation.each do |order|
+      assert_equal %w[a.rb b.rb c.rb], map_text(order.to_h).scan(/[abc]\.rb/)
+    end
+  end
+
+  def test_other_issues_do_not_decide_which_equal_file_is_left_out
+    failing = (1..5).to_h { |number| ["failing_#{number}.rb", [:failure]] }
+    text = map_text({ 'last.rb' => [:failure, *[:skipped] * 4] }.merge(failing))
+
+    assert_equal 5, text.scan('failing_').size
+    refute_includes text, 'last.rb'
   end
 
   private
