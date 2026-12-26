@@ -40,7 +40,7 @@ module Minitest
       @options = options
       @recording_error = false
       @reported = false
-      @unfinished = Set.new
+      @threads_running_tests = Set.new
 
       @timer =    Heat::Timer.new
       @results =  Heat::Results.new
@@ -63,7 +63,7 @@ module Minitest
     # About to start running a test. With `--verbose`, its name shows right away so it's clear which
     # test is running when one hangs.
     def prerecord(klass, name)
-      @unfinished << [klass.name, name]
+      @threads_running_tests << Thread.current
       return unless verbose?
 
       @announced = [Heat.utf8(klass.name), Heat.utf8(name)]
@@ -79,7 +79,7 @@ module Minitest
       return if @reported
 
       record_issue(result)
-      @unfinished.delete([result.klass, result.name])
+      @threads_running_tests.delete(Thread.current)
       stop_run if options[:fail_fast] && result.time && problem?(result)
     end
 
@@ -145,7 +145,9 @@ module Minitest
 
     # Minitest doesn't record the test it was running when it was interrupted. That can't be part of
     # `passed?` because Minitest also asks that while a test is running, when someone presses Ctrl-T.
-    def interrupted? = @unfinished.any?
+    #
+    # Each test is announced and recorded in the same thread. Its name can change in between.
+    def interrupted? = @threads_running_tests.any?
 
     def verbose? = options[:verbose] && !json_output?
 

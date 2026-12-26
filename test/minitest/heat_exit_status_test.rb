@@ -28,9 +28,18 @@ class Minitest::HeatExitStatusTest < Minitest::Test
 
   # Minitest's exit status depends on its version: 0 before 5.26, and 1 since
   def test_json_says_an_interrupted_run_failed
-    stdout, stderr, = run_scenario('/passing|interrupted/')
+    stdout, stderr, = run_scenario('/passing|stopped/')
+    result = JSON.parse(stdout)
 
-    assert_equal 'failed', JSON.parse(stdout).fetch('status'), stderr
+    assert_equal 1, result.fetch('statistics').fetch('total'), stderr
+    assert_equal 'failed', result.fetch('status')
+  end
+
+  def test_json_says_a_run_passed_when_a_test_renames_itself
+    stdout, stderr, status = run_scenario('test_renamed')
+
+    assert_equal 'passed', JSON.parse(stdout).fetch('status'), stderr
+    assert_equal 0, status.exitstatus
   end
 
   def test_reports_a_test_with_a_binary_name

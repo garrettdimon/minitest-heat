@@ -7,7 +7,7 @@ require 'rbconfig'
 
 class Minitest::HeatRelativePathTest < Minitest::Test
   def test_test_exception_has_same_classification_and_location_for_relative_path
-    assert_equivalent_paths('broken', 'broken', 'test/files/test_exit_status.rb', 13)
+    assert_equivalent_paths('broken', 'broken', 'test/files/test_exit_status.rb', 16)
   end
 
   def test_source_exception_has_same_classification_and_location_for_relative_path

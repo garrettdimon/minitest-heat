@@ -147,14 +147,34 @@ class Minitest::HeatReporterTest < Minitest::Test
 
   # A test's result always arrives, unless the run was interrupted
   def test_json_fails_when_an_announced_test_has_no_result
-    assert_equal 'failed', json_status(announced: %w[test_first test_second], recorded: %w[test_first])
-    assert_equal 'failed', json_status(announced: %w[test_second], recorded: %w[test_first])
+    status = json_status do |reporter|
+      run_test(reporter, 'test_first')
+      reporter.prerecord(self.class, 'test_second')
+    end
+
+    assert_equal 'failed', status
   end
 
-  # Tests in threads finish out of order, and Rails 7.1 doesn't announce tests in other processes
-  def test_json_passes_when_every_announced_test_has_a_result
-    assert_equal 'passed', json_status(announced: %w[test_first test_second], recorded: %w[test_second test_first])
-    assert_equal 'passed', json_status(announced: [], recorded: %w[test_first])
+  # Rails 7.1 doesn't announce tests in other processes, and records them from other threads
+  def test_json_fails_when_only_an_unannounced_test_has_a_result
+    status = json_status do |reporter|
+      reporter.prerecord(self.class, 'test_first')
+      Thread.new { reporter.record(build_result('test_second', time: 0.0)) }.join
+    end
+
+    assert_equal 'failed', status
+  end
+
+  def test_json_passes_when_threads_finish_out_of_order
+    status = json_status do |reporter|
+      run_test(reporter, 'test_first') { Thread.new { run_test(reporter, 'test_second') }.join }
+    end
+
+    assert_equal 'passed', status
+  end
+
+  def test_json_passes_when_no_test_is_announced
+    assert_equal('passed', json_status { |reporter| reporter.record(build_result('test_first', time: 0.0)) })
   end
 
   # Minitest asks this partway through a run when someone presses Ctrl-T
@@ -192,14 +212,19 @@ class Minitest::HeatReporterTest < Minitest::Test
     Dir.mktmpdir { |folder| Dir.chdir(folder) { yield Dir.pwd } }
   end
 
-  def json_status(announced:, recorded:)
+  def json_status
     io = StringIO.new
     reporter = Minitest::HeatReporter.new(io, heat_json: true).tap(&:start)
-    announced.each { |name| reporter.prerecord(self.class, name) }
-    recorded.each { |name| reporter.record(build_result(name, time: 0.0)) }
+    yield reporter
     reporter.report
 
     JSON.parse(io.string).fetch('status')
+  end
+
+  def run_test(reporter, name)
+    reporter.prerecord(self.class, name)
+    yield if block_given?
+    reporter.record(build_result(name, time: 0.0))
   end
 
   def build_result(name, time: nil)
