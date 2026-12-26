@@ -33,6 +33,7 @@
 - Show every failure when one test fails more than once. When an assertion failed and `teardown` then raised, Heat labeled the test an error, showed only the assertion's message, and never mentioned the `teardown` error. Now the error comes first and the assertion is listed beneath it. For these tests, the JSON `type`, `message` and `failure_location` describe the most serious failure instead of the first one. A test that skips and then raises in `teardown` changes the same way: it already failed the run, and now shows why.
 - Show an error whose backtrace has no line numbers, instead of saying Heat couldn't display it.
 - List failing files in the heat map when other files have several skipped or very slow tests. Those files could take all five places in the list and then not be shown, so the heat map left out failing files or came out empty.
+- Rank files in the heat map by their failures when a run has any. A file with one failure and several skipped tests came before a file with three failures, and its skipped tests were listed as if they were problems.
 - Say how many files the heat map leaves out, such as `(2 more files with problems)`.
 - Show the right lines after a test changes folders, or deletes the one it's in. Failures in a file run by its relative path said `(Unrecognized File)`. When the folder was gone, Heat failed a passing run that had a slow test, and lost the details of failures.
 - Report failures in a file whose relative path has non-ASCII characters under a non-UTF-8 locale.

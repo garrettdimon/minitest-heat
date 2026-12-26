@@ -62,9 +62,10 @@ module Minitest
 
       # Calcuates an approximate weight to serve as a proxy for which files are most likely to be
       #   the most problematic across the various issue types
+      # @param types [Array<Symbol>] the issue types to count
       #
       # @return [Integer] the problem weight for the file
-      def weight = issues.sum { |type, values| values.size * WEIGHTS.fetch(type, 0) }
+      def weight(types = issues.keys) = issues.slice(*types).sum { |type, values| values.size * WEIGHTS.fetch(type, 0) }
 
       # The total issue count for the file across all issue types. Includes duplicates if they exist
       #

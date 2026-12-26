@@ -35,7 +35,15 @@ module Minitest
         # Focus on the relevant issues based on most significant problems. i.e. If there are
         # legitimate failures or errors, skips and slows aren't relevant. That has to happen before
         # the list is shortened, or files with only skips and slows take the place of failing ones.
-        def relevant_files = results.heat_map.hot_files.select { |hit| relevant_issue_types?(hit) }
+        def relevant_files
+          types = counted_issue_types
+          files = results.heat_map.hot_files.select { |hit| relevant_issue_types?(hit) }
+
+          files.sort_by.with_index { |hit, index| [-hit.weight(types), index] }
+        end
+
+        # When something failed, a file's skips and slow tests don't make it a bigger problem
+        def counted_issue_types = results.problems? ? relevant_issue_types : Heat::Hit::WEIGHTS.keys
 
         def unlisted_files_tokens(count)
           return [] unless count.positive?
@@ -47,12 +55,12 @@ module Minitest
         end
 
         def repeated_lines_tokens(hit)
-          find_repeated_line_numbers_in(hit).flat_map do |line_number|
+          repeated_lines(hit).flat_map do |line_number, traces|
             # A short summary explaining the details that will follow
             summary = [[:default, "  Line #{line_number}"], [:muted, ' issues triggered from:']]
 
             # The last relevant location for each error's backtrace
-            [summary, *origination_sources(hit.lines[line_number.to_s])]
+            [summary, *origination_sources(traces)]
           end
         end
 
@@ -113,17 +121,14 @@ module Minitest
           intersection_issue_types.any?
         end
 
-        def find_repeated_line_numbers_in(hit)
-          repeated_line_numbers = []
+        # @return [Array<Array>] each line number with more than one issue, in order, with its traces
+        def repeated_lines(hit)
+          types = counted_issue_types
 
-          hit.lines.each_pair do |line_number, traces|
-            # If there aren't multiple traces for a line number, it's not a repeat
-            next unless traces.size > 1
-
-            repeated_line_numbers << Integer(line_number)
-          end
-
-          repeated_line_numbers.sort
+          hit.lines
+             .transform_values { |traces| traces.select { |trace| types.include?(trace.type) } }
+             .select { |_, traces| traces.size > 1 }
+             .sort_by { |line_number, _| Integer(line_number) }
         end
 
         def pathname(hit)

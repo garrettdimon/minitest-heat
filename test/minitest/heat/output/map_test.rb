@@ -170,6 +170,26 @@ class Minitest::Heat::Output::MapTest < Minitest::Test
     assert_includes map_text((1..7).to_h { |number| ["skips_#{number}.rb", [:skipped]] }), '(2 more files)'
   end
 
+  def test_ranks_files_by_failures_alone_when_there_are_any
+    { skipped: 4, painful: 9 }.each do |type, count|
+      text = map_text('mixed.rb' => [:failure, *[type] * count], 'failing.rb' => [:failure] * 3)
+
+      assert_operator text.index('failing.rb'), :<, text.index('mixed.rb'), type
+    end
+  end
+
+  def test_leaves_skips_out_of_repeated_lines_when_there_are_failures
+    assert_equal 0, map_text('mixed.rb' => %i[failure skipped]).scan('triggered from').size
+    assert_equal 2, map_text('mixed.rb' => %i[failure error skipped]).scan('  ➜ ').size
+  end
+
+  def test_ranks_files_by_every_issue_when_nothing_failed
+    text = map_text('skipping.rb' => [:skipped] * 2, 'mixed.rb' => [:skipped, *[:painful] * 3])
+
+    assert_operator text.index('mixed.rb'), :<, text.index('skipping.rb')
+    assert_equal 6, text.scan('  ➜ ').size
+  end
+
   private
 
   # @param types_by_file [Hash] each file name with the types of its tests, such as `[:failure]`
