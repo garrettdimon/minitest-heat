@@ -31,6 +31,7 @@
 - Say when an exception's message was shortened. Text output shows the first line, up to 200 characters, and used to drop the rest silently, such as a validation error's list of problems. JSON already had the whole message.
 - Show every failure when one test fails more than once. When an assertion failed and `teardown` then raised, Heat labeled the test an error, showed only the assertion's message, and never mentioned the `teardown` error. Now the error comes first and the assertion is listed beneath it. For these tests, the JSON `type`, `message` and `failure_location` describe the most serious failure instead of the first one. A test that skips and then raises in `teardown` changes the same way: it already failed the run, and now shows why.
 - Show an error whose backtrace has no line numbers, instead of saying Heat couldn't display it.
+- Link to the changelog from the gem's page on RubyGems. The link was broken.
 
 ## [2.2.1] - 2026-09-24
 
