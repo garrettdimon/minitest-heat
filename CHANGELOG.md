@@ -35,7 +35,7 @@
 - Say how many files the heat map leaves out, such as `(2 more files with problems)`.
 - Show the right lines after a test changes folders, or deletes the one it's in. Failures in a file run by its relative path said `(Unrecognized File)`. When the folder was gone, Heat failed a passing run that had a slow test, and lost the details of failures.
 - Report failures in a file whose relative path has non-ASCII characters under a non-UTF-8 locale.
-- Give an interrupted run the JSON `status` `failed`. It said `passed` when the tests that finished had passed.
+- Give a run that was interrupted during a test the JSON `status` `failed`. It said `passed` when the tests that finished had passed.
 - Leave slow tests in `inherently_slow_paths` out of JSON's `issues` and `heat_map`. They were listed with the type `success`.
 - Print the JSON when a test's name has bytes that aren't valid UTF-8.
 - Link to the changelog from the gem's page on RubyGems. The link was broken.
