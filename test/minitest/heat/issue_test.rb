@@ -137,6 +137,7 @@ class Minitest::Heat::IssueTest < Minitest::Test
     )
 
     assert_equal :success, issue.type
+    refute issue.hit?
   ensure
     Minitest::Heat.configure do |config|
       config.inherently_slow_paths = []
@@ -158,6 +159,7 @@ class Minitest::Heat::IssueTest < Minitest::Test
     )
 
     assert_equal :success, issue.type
+    refute issue.hit?
   ensure
     Minitest::Heat.configure do |config|
       config.inherently_slow_paths = []

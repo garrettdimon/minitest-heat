@@ -152,8 +152,8 @@ module Minitest
         @assertions = Integer(assertions)
         @locations = Locations.new(test_location, backtrace&.map { |line| Heat.utf8(line) })
 
-        @test_class = test_class
-        @test_identifier = test_identifier
+        @test_class = Heat.utf8(test_class)
+        @test_identifier = Heat.utf8(test_identifier)
         @execution_time = Float(execution_time)
 
         @passed = passed
@@ -193,8 +193,8 @@ module Minitest
       # Determines if the issue is a proper 'hit' which is anything that doesn't pass or is slow.
       #   (Because slow tests still pass and wouldn't otherwise be considered an issue.)
       #
-      # @return [Boolean] true if the test did not pass or if it was slow
-      def hit? = !passed? || slow? || painful?
+      # @return [Boolean] true if the test did not pass or if it was slower than its path allows
+      def hit? = type != :success
 
       # The number, in seconds, for a test to be considered "slow"
       #

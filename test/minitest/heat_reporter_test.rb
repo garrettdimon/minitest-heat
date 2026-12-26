@@ -145,6 +145,26 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute reporter.passed?
   end
 
+  # A test's result always arrives, unless the run was interrupted
+  def test_json_fails_when_an_announced_test_has_no_result
+    assert_equal 'failed', json_status(announced: %w[test_first test_second], recorded: %w[test_first])
+    assert_equal 'failed', json_status(announced: %w[test_second], recorded: %w[test_first])
+  end
+
+  # Tests in threads finish out of order, and Rails 7.1 doesn't announce tests in other processes
+  def test_json_passes_when_every_announced_test_has_a_result
+    assert_equal 'passed', json_status(announced: %w[test_first test_second], recorded: %w[test_second test_first])
+    assert_equal 'passed', json_status(announced: [], recorded: %w[test_first])
+  end
+
+  # Minitest asks this partway through a run when someone presses Ctrl-T
+  def test_passes_so_far_while_a_test_is_running
+    @reporter.start
+    @reporter.prerecord(self.class, 'test_first')
+
+    assert @reporter.passed?
+  end
+
   # Tests in threads finish out of order, and Rails 7.1 doesn't announce tests in other processes
   def test_verbose_names_every_result
     reporter = Minitest::HeatReporter.new(@io, verbose: true)
@@ -170,6 +190,16 @@ class Minitest::HeatReporterTest < Minitest::Test
 
   def in_folder
     Dir.mktmpdir { |folder| Dir.chdir(folder) { yield Dir.pwd } }
+  end
+
+  def json_status(announced:, recorded:)
+    io = StringIO.new
+    reporter = Minitest::HeatReporter.new(io, heat_json: true).tap(&:start)
+    announced.each { |name| reporter.prerecord(self.class, name) }
+    recorded.each { |name| reporter.record(build_result(name, time: 0.0)) }
+    reporter.report
+
+    JSON.parse(io.string).fetch('status')
   end
 
   def build_result(name, time: nil)
