@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-26
+
+### Upgrade Notes
+This version still supports Ruby 3.2 and Minitest 5.22.3 or newer. Most projects can update without changing anything. Check these if something reads Heat's output or calls its classes:
+
+- **Read both `errors` and `broken` in JSON's `statistics`.** Some crashes in a test's own code moved from `errors` to `broken`: those raised by one of Ruby's own methods, endless recursion inside a test file, and crashes in a `*_spec.rb` file. The run still fails either way.
+- **`failure_location` in JSON can name a different line.** It's now your line nearest the problem, even when that line is in a test. For a test that fails more than once, it describes the most serious failure, and so do `type` and `message`.
+- **JSON's `heat_map` can count differently.** Each failure in a test that fails more than once now counts, and slow tests in `inherently_slow_paths` are left out.
+- **Text output has a new layout for crashes.** Your files have paths from the project's folder instead of full paths, and `◂` ends the line nearest the crash. Tools should read `--heat-json` instead.
+- **Some undocumented methods are gone.** They only drew the old backtrace: the class `Minitest::Heat::Backtrace::LineCount`, and `line_count`, `backtrace_locations`, `backtrace=` and `locations=` on `Minitest::Heat::Output::Backtrace`. `Minitest::Heat::Issue.unexpected_error_message` takes a second argument.
+
 ### Added
 - Show the run's random seed so a failure that depends on test order can be repeated. Text output starts with a line such as `--seed=12345`, and JSON includes `seed`.
 - Show an exception's whole message with `--verbose`.
