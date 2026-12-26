@@ -60,7 +60,7 @@ module Minitest
       #   line from within the test where the problem occurred
       #
       # @return [Location] the final location from the test files
-      def test_failure = backtrace.project_locations.find { |location| in_tests?(location) } || test_definition
+      def test_failure = (@test_failure ||= backtrace.project_locations.find { |location| in_tests?(location) } || test_definition)
 
       # Returns the final source code location based on the backtrace
       #

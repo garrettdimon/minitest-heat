@@ -116,6 +116,16 @@ class Minitest::Heat::LocationsTest < Minitest::Test
     end
   end
 
+  # Finding it checks files on disk, and a later test can delete one before the report prints
+  def test_remembers_the_failing_line
+    with_spec_locations('test/generated_test.rb', 'spec/order_spec.rb') do |location|
+      assert_predicate location, :broken_test?
+      File.delete(location.test_failure.pathname)
+
+      assert_predicate location, :broken_test?
+    end
+  end
+
   private
 
   # Yields the locations of a test on line 10 of `spec/order_spec.rb` that raised on line 12 of the
