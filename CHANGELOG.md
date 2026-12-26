@@ -2,7 +2,14 @@
 
 ## [2.3.0] - 2026-12-26
 
-Heat now shows less noise and gets you to the problem faster. When a test crashes, your own code comes first, and `◂` marks the line to look at:
+Spend less time reading test output and more time fixing the problem.
+
+- **Find the cause faster.** When a test crashes, your code comes first and `◂` marks the line to look at. You no longer dig through a page of gem code.
+- **Fix the worst files first.** The heat map leads with the files that are really failing, not the ones with skipped or slow tests.
+- **Know whether to fix the app or the test.** Heat is better at telling the two apart.
+- **See everything that went wrong.** When a test fails in more than one way, you see each failure.
+- **Rerun failures easily.** Rails runs give you the command for each failed test, and every run shows its seed so you can repeat the same order.
+- **Trust it in more places.** Rails, spec files, interrupted runs and other Minitest plugins all work more reliably.
 
 ```text
 JSON::ParserError: unexpected character: 'oops}' at line 1 column 11
@@ -11,21 +18,7 @@ JSON::ParserError: unexpected character: 'oops}' at line 1 column 11
   app/checkout.rb:3 in Checkout.start ➜ `Order.import(text).total`
 ```
 
-### Added
-- The run's seed, so you can repeat a run in the same order.
-- The command to rerun a failed test in Rails.
-- More detail with `--verbose`, including test names, times and whole exception messages.
-- Every failure in the JSON when one test fails more than once.
-
-### Changed
-- Crash output is shorter and focuses on your code instead of the gems around it.
-- The heat map puts failing files first, and says when there are more.
-- Failures are sorted more accurately into problems in your app and problems in the test itself. If you read the JSON, count `broken` as well as `errors`.
-
-### Fixed
-- Failures point to the right line in more situations, including spec files and shared test helpers.
-- Results are more reliable when a run is interrupted, a test fails more than once, or tests change folders.
-- Heat works better with Rails, including `--fail-fast` and parallel tests, and with other Minitest plugins.
+**Upgrading:** most projects don't need to change anything. If you have a script that reads the JSON, count `broken` as well as `errors`.
 
 ## [2.2.1] - 2026-09-24
 
