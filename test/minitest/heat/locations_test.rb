@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'fileutils'
+require 'tmpdir'
 
 class Minitest::Heat::LocationsTest < Minitest::Test
   def setup
@@ -95,5 +97,45 @@ class Minitest::Heat::LocationsTest < Minitest::Test
 
     assert_predicate Minitest::Heat::Locations.new(@test_location, [internal, test_line]), :broken_test?
     refute_predicate Minitest::Heat::Locations.new(@test_location, [internal]), :broken_test?
+  end
+
+  def test_knows_the_failing_line_in_the_spec_that_defines_the_test
+    with_spec_locations('spec/order_spec.rb') do |location|
+      assert_equal 12, location.test_failure.line_number
+      assert_predicate location, :broken_test?
+    end
+  end
+
+  def test_only_the_spec_that_defines_the_test_is_a_test_file
+    %w[app/product_spec.rb spec/spec_helper.rb].each do |file|
+      with_spec_locations(file, 'spec/order_spec.rb') do |location|
+        assert_equal ['order_spec.rb', 12], [location.test_failure.filename, location.test_failure.line_number]
+        assert_equal File.basename(file), location.most_relevant.filename
+        refute_predicate location, :broken_test?, file
+      end
+    end
+  end
+
+  private
+
+  # Yields the locations of a test on line 10 of `spec/order_spec.rb` that raised on line 12 of the
+  # first file, called from line 12 of the others
+  def with_spec_locations(*files)
+    original_root = Minitest::Heat.project_root
+    Dir.mktmpdir do |folder|
+      Minitest::Heat.project_root = folder
+      backtrace = files.map { |file| "#{create_file(folder, file)}:12:in 'call'" }
+
+      yield Minitest::Heat::Locations.new([File.join(folder, 'spec/order_spec.rb'), 10], backtrace)
+    end
+  ensure
+    Minitest::Heat.project_root = original_root
+  end
+
+  def create_file(folder, file)
+    File.join(folder, file).tap do |path|
+      FileUtils.mkdir_p(File.dirname(path))
+      FileUtils.touch(path)
+    end
   end
 end
