@@ -40,6 +40,7 @@
 - Leave slow tests in `inherently_slow_paths` out of JSON's `issues` and `heat_map`. They were listed with the type `success`.
 - Print the JSON when a test's name has bytes that aren't valid UTF-8.
 - Show the line that failed in a `*_spec.rb` file. Heat showed the line where the test starts.
+- Work with plugins that ask Minitest's reporters where to print. When Heat had loaded first, they stopped the run with a `NoMethodError` for `io`. With `--heat-json`, anything they print goes to the same place as the JSON.
 - Link to the changelog from the gem's page on RubyGems. The link was broken.
 
 ## [2.2.1] - 2026-09-24

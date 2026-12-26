@@ -47,6 +47,11 @@ module Minitest
       @output =   Heat::Output.new(io, verbose: options[:verbose], full_backtrace: full_backtrace?, rerun_command: rails_command)
     end
 
+    # Other plugins ask Minitest's reporters for this so they print to the same place.
+    #
+    # @return [IO] where Heat prints
+    def io = output.stream
+
     # Starts reporting on the run.
     def start
       @remembered_project_root = Heat.remember_project_root

@@ -122,6 +122,10 @@ class Minitest::HeatReporterTest < Minitest::Test
     assert_equal "\n\n", @io.string
   end
 
+  def test_shares_the_stream_it_prints_to
+    assert_same @io, @reporter.io
+  end
+
   def test_json_has_the_seed
     Minitest::HeatReporter.new(@io, heat_json: true, seed: 12_345).tap(&:start).report
 
