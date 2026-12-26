@@ -48,6 +48,7 @@ module Minitest
 
     # Starts reporting on the run.
     def start
+      @remembered_project_root = Heat.remember_project_root
       timer.start!
 
       return if json_output?
@@ -125,6 +126,8 @@ module Minitest
       else
         output_text
       end
+    ensure
+      Heat.project_root = nil if @remembered_project_root
     end
 
     # Whether to output JSON instead of human-readable text

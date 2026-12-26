@@ -4,6 +4,7 @@ require 'test_helper'
 require 'minitest/heat_reporter'
 require 'stringio'
 require 'json'
+require 'tmpdir'
 
 class Minitest::HeatReporterTest < Minitest::Test
   def setup
@@ -69,6 +70,46 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute output.strip.start_with?('{')
   end
 
+  def test_remembers_the_starting_folder_until_the_report
+    outside_a_run do
+      2.times do
+        in_folder do |folder|
+          reporter = Minitest::HeatReporter.new(@io).tap(&:start)
+
+          in_folder { assert_equal folder, Minitest::Heat.project_root }
+          reporter.report
+          in_folder { |other| assert_equal other, Minitest::Heat.project_root }
+        end
+      end
+    end
+  end
+
+  def test_forgets_the_starting_folder_when_the_report_fails
+    outside_a_run do
+      in_folder do
+        @reporter.start
+        @reporter.define_singleton_method(:output_text) { raise 'broken pipe' }
+
+        assert_raises(RuntimeError) { @reporter.report }
+      end
+
+      assert_equal Dir.pwd, Minitest::Heat.project_root
+    end
+  end
+
+  def test_a_reporter_inside_a_run_leaves_the_remembered_folder_alone
+    outside_a_run do
+      root = Dir.pwd
+      @reporter.start
+
+      in_folder do
+        Minitest::HeatReporter.new(@io).tap(&:start).report
+
+        assert_equal root, Minitest::Heat.project_root
+      end
+    end
+  end
+
   def test_starts_with_the_seed
     Minitest::HeatReporter.new(@io, seed: 12_345).start
 
@@ -117,6 +158,19 @@ class Minitest::HeatReporterTest < Minitest::Test
   end
 
   private
+
+  # This suite's own reporter already remembers the folder
+  def outside_a_run
+    original = Minitest::Heat.project_root
+    Minitest::Heat.project_root = nil
+    yield
+  ensure
+    Minitest::Heat.project_root = original
+  end
+
+  def in_folder
+    Dir.mktmpdir { |folder| Dir.chdir(folder) { yield Dir.pwd } }
+  end
 
   def build_result(name, time: nil)
     result = Minitest::Result.from(self.class.new(name))

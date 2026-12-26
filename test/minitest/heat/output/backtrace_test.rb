@@ -10,6 +10,7 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
 
   def setup
     @original_directory = Dir.pwd
+    @original_root = Minitest::Heat.project_root
     @root = File.realpath(Dir.mktmpdir)
     @project = "#{@root}/project"
     @replaced_specs = Gem.loaded_specs.slice(*GEMS)
@@ -22,10 +23,12 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     write("#{@project}/test/order_test.rb", (1..20).map { |number| "check(#{number})" })
     modified("#{@project}/app/order.rb", 100)
     Dir.chdir(@project)
+    Minitest::Heat.project_root = @project
   end
 
   def teardown
     Dir.chdir(@original_directory)
+    Minitest::Heat.project_root = @original_root
     GEMS.each { |name| Gem.loaded_specs.delete(name) }
     Gem.loaded_specs.merge!(@replaced_specs)
     FileUtils.remove_entry(@root)

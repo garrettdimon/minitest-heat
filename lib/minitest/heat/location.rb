@@ -75,7 +75,7 @@ module Minitest
       #
       # @return [Pathname] a pathname instance for the relevant file
       def pathname
-        Pathname(Heat.utf8(File.expand_path(raw_pathname)))
+        Pathname(Heat.utf8(File.expand_path(Heat.utf8(raw_pathname), Heat.project_root)))
       rescue ArgumentError
         Pathname(Heat.project_root)
       end

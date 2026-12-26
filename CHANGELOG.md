@@ -33,6 +33,8 @@
 - Show an error whose backtrace has no line numbers, instead of saying Heat couldn't display it.
 - List failing files in the heat map when other files have several skipped or very slow tests. Those files could take all five places in the list and then not be shown, so the heat map left out failing files or came out empty.
 - Say how many files the heat map leaves out, such as `(2 more files with problems)`.
+- Show the right lines after a test changes folders, or deletes the one it's in. Failures in a file run by its relative path said `(Unrecognized File)`. When the folder was gone, Heat failed a passing run that had a slow test, and lost the details of failures.
+- Report failures in a file whose relative path has non-ASCII characters under a non-UTF-8 locale.
 - Link to the changelog from the gem's page on RubyGems. The link was broken.
 
 ## [2.2.1] - 2026-09-24

@@ -34,7 +34,7 @@ module Minitest
   #   https://github.com/teoljungberg/minitest-color/blob/master/lib/minitest/color_plugin.rb
   module Heat
     class << self
-      attr_writer :configuration
+      attr_writer :configuration, :project_root
     end
 
     def self.configuration
@@ -69,10 +69,24 @@ module Minitest
       end
     end
 
-    # The directory the tests run from, which identifies project files
+    # The directory the tests run from, which identifies project files. It's remembered for the whole
+    # run because a test can change folders or delete the one it's in.
     #
-    # @return [String] the current working directory as UTF-8
-    def self.project_root = utf8(Dir.pwd)
+    # @return [String] the remembered folder, or the current one outside a run, as UTF-8
+    def self.project_root = @project_root || utf8(Dir.pwd)
+
+    # Remembers the current directory as the project's, unless one is remembered already
+    #
+    # @return [Boolean] true if this call remembered it, so the caller is the one to clear it
+    def self.remember_project_root
+      return false if @project_root
+
+      @project_root = utf8(Dir.pwd)
+      true
+    rescue SystemCallError
+      # A test file deleted the directory while loading
+      false
+    end
 
     # The file Minitest calls every test from. It's found through a constant because a project can
     # replace the methods defined there, but not where the constant was first defined.
