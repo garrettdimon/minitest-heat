@@ -155,7 +155,14 @@ class Minitest::Heat::Output::MapTest < Minitest::Test
 
     assert_equal 5, map_text(failing).scan('failing_').size
     assert_includes map_text(failing), '(1 more file with problems)'
-    assert_includes map_text(failing.merge('error.rb' => [:error], 'skipping.rb' => [:skipped])), '(2 more files with problems)'
+  end
+
+  def test_lists_the_worst_files_when_there_are_too_many
+    failing = (1..6).to_h { |number| ["failing_#{number}.rb", [:failure]] }
+    text = map_text(failing.merge('error.rb' => [:error], 'skipping.rb' => [:skipped]))
+
+    assert_includes text, 'error.rb'
+    assert_includes text, '(2 more files with problems)'
   end
 
   def test_counts_the_files_that_are_not_listed_when_the_run_passes
