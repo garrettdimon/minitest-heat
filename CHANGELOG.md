@@ -8,7 +8,7 @@
 - JSON issues include `additional_failures`, a list of the test's other failures, each with its `type`, `message` and `failure_location`. It's empty when a test failed only once.
 
 ### Changed
-- Point to your code first when a test crashes. `▸` marks your line nearest the crash, and your other lines follow it down to the one in the test. The gems that ran between them share one line, such as `via activerecord, activesupport`, and a gem that raised gets a line of its own. The backtrace used to be its first 20 lines, so gems could push yours out.
+- Point to your code first when a test crashes. `◂` marks your line nearest the crash, and your other lines follow it down to the one in the test. The gems that ran between them share one line, such as `via activerecord, activesupport`, and a gem that raised gets a line of its own. The backtrace used to be its first 20 lines, so gems could push yours out.
   - It shows up to eight of your lines, plus the test's, and counts the rest.
   - Your files have paths from the project's folder, and a line that Ruby lists twice in a row shows once.
   - `--verbose`, or `--backtrace` in Rails, lists every line, including those from outside the test.

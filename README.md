@@ -88,12 +88,12 @@ You never see skips or slow tests when there are real problems. This keeps you f
 
 ### Where a Crash Happened
 
-When a test raises an exception, `▸` marks your line nearest the crash. The rest of your lines follow it, down to the one in the test, with the gems that ran between them:
+When a test raises an exception, `◂` marks your line nearest the crash. The rest of your lines follow it, down to the one in the test, with the gems that ran between them:
 
 ```text
   redis-client: connection_mixin.rb:36 in RedisClient::ConnectionMixin#call
   via sidekiq
-▸ app/models/purge_queue.rb:56 in block in PurgeQueue.add ➜ `conn.sadd(queue_name, urls)`
+  app/models/purge_queue.rb:56 in block in PurgeQueue.add ➜ `conn.sadd(queue_name, urls)` ◂
   via sidekiq, connection_pool
   app/models/purge_queue.rb:55 in PurgeQueue.add ➜ `Sidekiq.redis do |conn|`
   test/models/purge_queue_test.rb:10 in PurgeQueueTest#test_add ➜ `PurgeQueue.add(url)` · Most Recently Modified File

@@ -30,7 +30,7 @@ class Minitest::HeatLeavesFolderTest < Minitest::Test
       stdout, stderr, = run_child(FIXTURE, '--name', "/#{leaving}|crash|failure/")
 
       assert_includes stdout, "\n  flunk 'failed after leaving'\n", stderr
-      assert_includes stdout, "▸ #{FIXTURE}:#{line_of('raise')} in "
+      assert_includes stdout, "\n  #{FIXTURE}:#{line_of('raise')} in "
       assert_includes stdout, "\n#{FIXTURE} · "
       refute_includes stdout + stderr, 'Sorry'
     end

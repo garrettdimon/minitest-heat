@@ -36,23 +36,29 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
 
   def test_points_to_the_nearest_project_line_with_gems_as_context
     assert_drawn(<<~TEXT, gem_line('alpha', 3), gem_line('beta', 4), app(5), gem_line('gamma', 6), app(7), test_line(9), runner)
-        alpha: alpha.rb:3 in Alpha#call
-        via beta
-      ▸ app/order.rb:5 in Order#call ➜ `order(5)`
-        via gamma
-        app/order.rb:7 in Order#call ➜ `order(7)`
-        test/order_test.rb:9 in OrderTest#test_call ➜ `check(9)` · Most Recently Modified File
+      alpha: alpha.rb:3 in Alpha#call
+      via beta
+      app/order.rb:5 in Order#call ➜ `order(5)` ◂
+      via gamma
+      app/order.rb:7 in Order#call ➜ `order(7)`
+      test/order_test.rb:9 in OrderTest#test_call ➜ `check(9)` · Most Recently Modified File
     TEXT
   end
 
   def test_marks_only_the_nearest_line_in_red
     tokens = output(app(5), test_line(9)).tokens
 
-    assert_equal([[:error, '▸ '], [:default, '  ']], tokens.map(&:first))
+    assert_equal([[:error, ' ◂']], tokens.flatten(1).select { |token| token.first == :error })
+    assert_equal [:error, ' ◂'], tokens.first.last
+  end
+
+  # Tools such as Reviewer read the files to run again from lines that start with a path
+  def test_starts_the_nearest_line_with_its_path
+    assert_match(%r{\A\s+app/order\.rb:5 }, drawn(app(5), test_line(9)).first)
   end
 
   def test_shows_a_crash_in_the_test_itself_once
-    assert_drawn("▸ test/order_test.rb:9 in OrderTest#test_call ➜ `check(9)`\n", test_line(9), runner)
+    assert_drawn("test/order_test.rb:9 in OrderTest#test_call ➜ `check(9)` ◂\n", test_line(9), runner)
   end
 
   def test_names_rubys_own_code
@@ -67,11 +73,11 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     ruby = "<internal:kernel>:187:in 'Kernel#loop'"
 
     assert_drawn(<<~TEXT, gem_line('alpha', 3), gem_line('alpha', 4), ruby, app(5), ruby, app(6), gem_line('alpha', 7), test_line(9))
-        alpha: alpha.rb:3 in Alpha#call
-      ▸ app/order.rb:5 in Order#call ➜ `order(5)`
-        app/order.rb:6 in Order#call ➜ `order(6)`
-        via alpha
-        test/order_test.rb:9 in OrderTest#test_call ➜ `check(9)` · Most Recently Modified File
+      alpha: alpha.rb:3 in Alpha#call
+      app/order.rb:5 in Order#call ➜ `order(5)` ◂
+      app/order.rb:6 in Order#call ➜ `order(6)`
+      via alpha
+      test/order_test.rb:9 in OrderTest#test_call ➜ `check(9)` · Most Recently Modified File
     TEXT
   end
 
@@ -90,7 +96,7 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     line = "(eval at #{@root}/gems/alpha-1.0/lib/alpha.rb:13):2:in 'call'"
 
     assert_equal "  #{line}", drawn(line, app(5), test_line(9)).first
-    assert_equal(['▸ app/order.rb:5', '  test/order_test.rb:9'], drawn(app(5), line, test_line(9)).map { |text| text[/\A.*?:\d+/] })
+    assert_equal(['  app/order.rb:5', '  test/order_test.rb:9'], drawn(app(5), line, test_line(9)).map { |text| text[/\A.*?:\d+/] })
   end
 
   def test_leaves_out_what_called_the_tests_line
@@ -117,7 +123,7 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
   def test_shows_a_line_that_is_listed_twice_in_a_row_once
     lines = drawn("#{@project}/app/order.rb:1:in 'Array#each'", *(1..8).map { |number| app(number) }, test_line(9), test_line(9))
 
-    assert_equal '▸ app/order.rb:1 in Order#call ➜ `order(1)`', lines.first
+    assert_equal '  app/order.rb:1 in Order#call ➜ `order(1)` ◂', lines.first
     assert_equal 9, lines.size
   end
 
@@ -125,7 +131,7 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     modified('app/order.rb', 0)
     modified('test/order_test.rb', 100)
 
-    assert_equal([true, false, false], drawn(app(5), app(6), test_line(9)).map { |line| line.end_with?('· Most Recently Modified File') })
+    assert_equal([true, false, false], drawn(app(5), app(6), test_line(9)).map { |line| line.include?('· Most Recently Modified File') })
   end
 
   def test_has_no_label_when_the_most_recently_modified_file_is_hidden
@@ -173,12 +179,12 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     loops = [' +->> 1700 cycles of 1 lines:', " | #{gem_line('alpha', 4)}", ' +-<<', ' +->> 30 cycles of 1 lines:', " | #{gem_line('beta', 4)}", ' +-<<']
 
     assert_drawn(<<~TEXT, app(5), gem_line('gamma', 1), *loops, gem_line('delta', 1), test_line(9))
-      ▸ app/order.rb:5 in Order#call ➜ `order(5)`
-        via gamma
-        via alpha (repeats 1,700 times)
-        via beta (repeats 30 times)
-        via delta
-        test/order_test.rb:9 in OrderTest#test_call ➜ `check(9)` · Most Recently Modified File
+      app/order.rb:5 in Order#call ➜ `order(5)` ◂
+      via gamma
+      via alpha (repeats 1,700 times)
+      via beta (repeats 30 times)
+      via delta
+      test/order_test.rb:9 in OrderTest#test_call ➜ `check(9)` · Most Recently Modified File
     TEXT
   end
 
@@ -211,7 +217,7 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
     output.backtrace.project_locations
     File.delete('app/generated.rb')
 
-    assert_equal "▸ #{line}", output.tokens.first.map(&:last).join
+    assert_equal "  #{line} ◂", output.tokens.first.map(&:last).join
   end
 
   def test_lists_what_ran_when_no_line_is_from_the_project
@@ -263,5 +269,6 @@ class Minitest::Heat::Output::BacktraceTest < Minitest::Test
 
   def drawn(*, **) = output(*, **).tokens.map { |line| line.map(&:last).join }
 
-  def assert_drawn(text, *) = assert_equal(text.lines(chomp: true), drawn(*))
+  # Every line is indented, so the expected text leaves that out
+  def assert_drawn(text, *) = assert_equal(text.lines(chomp: true).map { |line| "  #{line}" }, drawn(*))
 end
