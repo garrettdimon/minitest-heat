@@ -77,16 +77,21 @@ module Minitest
 
     # Remembers the current directory as the project's, unless one is remembered already
     #
-    # @return [Boolean] true if this call remembered it, so the caller is the one to clear it
+    # @return [String, nil] the directory if this call remembered it, so the caller is the one to clear it
     def self.remember_project_root
-      return false if @project_root
+      return if @project_root
 
-      @project_root = utf8(Dir.pwd)
-      true
-    rescue SystemCallError
-      # A test file deleted the directory while loading
-      false
+      @project_root = utf8(starting_directory)
     end
+
+    # When a test file deleted the current directory while loading, `PWD` usually still has the one
+    # the shell started Ruby in
+    def self.starting_directory
+      Dir.pwd
+    rescue SystemCallError
+      ENV.fetch('PWD', '/')
+    end
+    private_class_method :starting_directory
 
     # The file Minitest calls every test from. It's found through a constant because a project can
     # replace the methods defined there, but not where the constant was first defined.

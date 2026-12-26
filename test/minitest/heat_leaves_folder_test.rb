@@ -50,8 +50,19 @@ class Minitest::HeatLeavesFolderTest < Minitest::Test
     assert_equal [FIXTURE], JSON.parse(stdout).fetch('heat_map').map { |file| file.fetch('file') }, stdout
   end
 
-  def test_passes_when_the_folder_is_deleted_while_tests_load
-    _, stderr, status = run_child(FIXTURE, '--name', 'test_1_changes', env: { 'HEAT_TEST_LEAVE_WHILE_LOADING' => '1' })
+  def test_reports_when_the_folder_is_deleted_while_tests_load
+    { 'test_2_slow' => 0, 'test_2_failure' => 1 }.each do |test, exit_status|
+      environment = { 'HEAT_TEST_LEAVE_WHILE_LOADING' => '1', 'PWD' => ROOT }
+      stdout, stderr, status = run_child(FIXTURE, '--name', test, '--heat-json', env: environment)
+
+      assert_equal exit_status, status.exitstatus, stderr
+      assert_equal [FIXTURE], JSON.parse(stdout).fetch('heat_map').map { |file| file.fetch('file') }, stdout
+    end
+  end
+
+  def test_passes_when_nothing_says_where_the_run_started
+    environment = { 'HEAT_TEST_LEAVE_WHILE_LOADING' => '1', 'PWD' => nil }
+    _, stderr, status = run_child(FIXTURE, '--name', 'test_2_slow', env: environment)
 
     assert_equal 0, status.exitstatus, stderr
   end
