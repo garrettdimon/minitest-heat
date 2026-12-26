@@ -41,8 +41,8 @@ bundle lock --local
 ```
 
 Move the changelog's `[Unreleased]` items to a section for the new version, dated the day you
-publish. Write it for the people who use Heat: say what they'll notice, with an example. If an
-update could break something for them, start with "Before You Update":
+publish. Write it for the people who use Heat: say what gets better
+and what to check when updating, not how each bug worked:
 
 ```markdown
 ## [Unreleased]
