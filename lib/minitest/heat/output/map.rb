@@ -13,42 +13,48 @@ module Minitest
         end
 
         def tokens
-          results.heat_map.file_hits.each do |hit|
-            # Focus on the relevant issues based on most significant problems. i.e. If there are
-            # legitimate failures or errors, skips and slows aren't relevant
-            next unless relevant_issue_types?(hit)
+          files = relevant_files
+          most_files = Heat::Map::MAXIMUM_FILES_TO_SHOW
 
+          files.take(most_files).each do |hit|
             # Add a new line
             @tokens << [[:muted, '']]
 
             # Build the summary line for the file
             @tokens << file_summary_tokens(hit)
 
-            # Get the set of line numbers that appear more than once
-            repeated_line_numbers = find_repeated_line_numbers_in(hit)
-
             # Only display more details if the same line number shows up more than once
-            next unless repeated_line_numbers.any?
-
-            repeated_line_numbers.each do |line_number|
-              # Get the backtraces for the given line numbers
-              traces = hit.lines[line_number.to_s]
-
-              # If there aren't any traces there's no way to provide additional details
-              break unless traces.any?
-
-              # A short summary explaining the details that will follow
-              @tokens << [[:default, "  Line #{line_number}"], [:muted, ' issues triggered from:']]
-
-              # The last relevant location for each error's backtrace
-              @tokens += origination_sources(traces)
-            end
+            @tokens += repeated_lines_tokens(hit)
           end
 
-          @tokens
+          @tokens += unlisted_files_tokens(files.size - most_files)
         end
 
         private
+
+        # Focus on the relevant issues based on most significant problems. i.e. If there are
+        # legitimate failures or errors, skips and slows aren't relevant. That has to happen before
+        # the list is shortened, or files with only skips and slows take the place of failing ones.
+        def relevant_files = results.heat_map.hot_files.select { |hit| relevant_issue_types?(hit) }
+
+        def unlisted_files_tokens(count)
+          return [] unless count.positive?
+
+          files = count == 1 ? 'file' : 'files'
+          problems = ' with problems' if results.problems?
+
+          [[[:muted, '']], [[:muted, "(#{count} more #{files}#{problems})"]]]
+        end
+
+        def repeated_lines_tokens(hit)
+          find_repeated_line_numbers_in(hit).flat_map do |line_number|
+            # A short summary explaining the details that will follow
+            summary = [[:default, "  Line #{line_number}"], [:muted, ' issues triggered from:']]
+
+            # The last relevant location for each error's backtrace
+            [summary, *origination_sources(hit.lines[line_number.to_s])]
+          end
+        end
 
         def origination_sources(traces)
           shared_origins = traces.filter_map { |trace| trace.locations.last&.to_a }.tally
