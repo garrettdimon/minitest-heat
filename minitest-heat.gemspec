@@ -22,13 +22,12 @@ Gem::Specification.new do |spec|
   spec.metadata['wiki_uri'] = 'https://github.com/garrettdimon/minitest-heat/wiki'
   spec.metadata['rubygems_mfa_required'] = 'true'
 
-  # Specify which files should be added to the gem when it is released.
-  # The `git ls-files -z` loads the files in the RubyGem that have been added into git.
+  # Package only what someone using the gem needs. Listing what goes in, instead of what stays
+  # out, keeps new development files from ending up in a release.
+  packaged_root_files = %w[README.md CHANGELOG.md LICENSE.txt CODE_OF_CONDUCT.md minitest-heat.gemspec]
   spec.files = Dir.chdir(File.expand_path(__dir__)) do
-    `git ls-files -z`.split("\x0").reject { |f| f.match(%r{^(test|spec|features)/}) }
+    `git ls-files -z`.split("\x0").select { |f| f.start_with?('lib/') || packaged_root_files.include?(f) }
   end
-  spec.bindir        = 'exe'
-  spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }
   spec.require_paths = ['lib']
 
   spec.add_dependency 'minitest', '>= 5.22.3', '< 7'
