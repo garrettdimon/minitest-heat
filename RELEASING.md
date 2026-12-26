@@ -2,26 +2,27 @@
 
 ## Quick Reference
 
-1. Open a pull request with the new version, `Gemfile.lock` and the changelog, and merge it.
-2. Run `bundle exec rake release:preflight` on `main`.
-3. The owner approves the exact commit to release.
-4. Tag that commit and push the tag.
-5. The owner approves the `rubygems` deployment on GitHub.
-6. Install the published gem and try it.
+For example, to release 2.3.0:
 
-## How It Works
+1. Merge a pull request that sets the version to 2.3.0 and writes its changelog.
+2. Run the final checks on `main`.
+3. The owner says yes to that exact commit.
+4. Tag it `v2.3.0` and push the tag. GitHub takes over from here.
+5. The owner approves the release on GitHub, and the gem goes out.
+6. Install the gem from RubyGems and try it.
 
-1. The `main` ruleset requires a pull request and passing CI.
-2. When you push a version tag, the release workflow:
-   - Validates the tag points to a commit on `main`
-   - Checks that the tag matches `version.rb` and that `CHANGELOG.md` lists changes for it
-   - Waits for CI to finish on that commit, and stops if it failed. CI only runs on the last
-     commit of each merge to `main`, so tag that one
-   - Waits for the owner to approve the `rubygems` deployment
-   - Builds and publishes the gem to RubyGems
-   - Creates a GitHub Release with that version's part of the changelog
+## What GitHub Does
 
-No redundant test runs: the release uses the CI run from when the commit reached `main`.
+Pushing a version tag starts the release workflow. Nothing reaches RubyGems until every check
+passes and the owner approves:
+
+1. It checks that the tagged commit is on `main`, that the tag matches `version.rb`, and that
+   `CHANGELOG.md` lists changes for that version.
+2. It waits for the tests on that commit, and stops if they failed. Tests only run on the last
+   commit of each merge, so that's the one to tag.
+3. It pauses until the owner approves.
+4. It publishes the gem to RubyGems.
+5. It creates the GitHub Release from that version's part of the changelog.
 
 ## Release Steps
 
@@ -33,14 +34,15 @@ On a new branch, edit `lib/minitest/heat/version.rb`:
 VERSION = 'X.Y.Z'
 ```
 
-Update the version in `Gemfile.lock`, and check that nothing else in it changed:
+Update `Gemfile.lock` to match. Only Heat's own version should change:
 
 ```bash
 bundle lock --local
 ```
 
 Move the changelog's `[Unreleased]` items to a section for the new version, dated the day you
-publish. When something could affect people who update, start it with "Upgrade Notes":
+publish. Write it for the people who use Heat: say what they'll notice, with an example. If an
+update could break something for them, start with "Before You Update":
 
 ```markdown
 ## [Unreleased]
@@ -75,11 +77,11 @@ git tag vX.Y.Z COMMIT
 git push origin vX.Y.Z
 ```
 
-### 4. Approve the Deployment
+### 4. Approve the Release
 
-The workflow pauses before it publishes. The owner approves it on the run's page in the
-[Actions tab](https://github.com/garrettdimon/minitest-heat/actions). Nobody else, including an
-automated agent, approves it for them.
+Open the release in the [Actions tab](https://github.com/garrettdimon/minitest-heat/actions),
+choose "Review deployments", and approve `rubygems`. Only the owner does this. A coding agent
+never does it for them.
 
 ### 5. Verify
 
@@ -175,11 +177,11 @@ This builds the gem, displays its contents and size, then cleans up.
 
 When a release fails, first check
 [RubyGems](https://rubygems.org/gems/minitest-heat/versions) for the version. What to do next
-depends on whether it was published. Never force-push `main`.
+depends on whether people can already install it. Never force-push `main`.
 
 ### RubyGems Has the Version
 
-Keep the tag. Never move it, delete it or use it again.
+People may have installed it, so keep the tag. Never move it, delete it or use it again.
 
 - **The gem is good, but the GitHub Release is missing:** rerun only the failed "GitHub Release"
   job. If that can't work, create the release for the existing tag by hand, using that version's

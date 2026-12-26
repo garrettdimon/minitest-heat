@@ -2,60 +2,101 @@
 
 ## [2.3.0] - 2026-12-26
 
-### Upgrade Notes
-This version still supports Ruby 3.2 and Minitest 5.22.3 or newer. Most projects can update without changing anything. Check these if something reads Heat's output or calls its classes:
+When a test crashes, Heat now takes you to the line in your own code first. It also fixes many cases where Heat pointed to the wrong line, hid a failure or, now and then, got the result of the run wrong.
 
-- **Read both `errors` and `broken` in JSON's `statistics`.** Some crashes in a test's own code moved from `errors` to `broken`: those raised by one of Ruby's own methods, endless recursion inside a test file, and crashes in a `*_spec.rb` file. The run still fails either way.
-- **`failure_location` in JSON can name a different line.** It's now your line nearest the problem, even when that line is in a test. For a test that fails more than once, it describes the most serious failure, and so do `type` and `message`.
-- **JSON's `heat_map` can count differently.** Each failure in a test that fails more than once now counts, and slow tests in `inherently_slow_paths` are left out.
-- **Text output has a new layout for crashes.** Your files have paths from the project's folder instead of full paths, and `◂` ends the line nearest the crash. Tools should read `--heat-json` instead.
-- **Some undocumented methods are gone.** They only drew the old backtrace: the class `Minitest::Heat::Backtrace::LineCount`, and `line_count`, `backtrace_locations`, `backtrace=` and `locations=` on `Minitest::Heat::Output::Backtrace`. `Minitest::Heat::Issue.unexpected_error_message` takes a second argument.
+It works with the same Ruby and Minitest versions as 2.2.1. Most projects can update without changing anything.
+
+### Before You Update
+
+You only need this part if a script or CI job reads Heat's output, or your code calls Heat's classes.
+
+**If you count `errors` in the JSON, count `broken` too.** `errors` means your app crashed. `broken` means the test itself did. Some crashes were in the wrong group, such as this one on Ruby 3.3 and 3.4, where the mistake is in the test:
+
+```ruby
+def test_reads_the_price
+  price = Integer('12 dollars')
+```
+
+```text
+2.2.1:  "errors": 1, "broken": 0
+2.3.0:  "errors": 0, "broken": 1
+```
+
+The same goes for a mistake in a `*_spec.rb` file, a test method that calls itself forever, and a crash in a test's `teardown` after a failed assertion. The run fails either way.
+
+**`failure_location` in the JSON can name a different line.** It's now always the line of yours closest to the problem. If a test fails twice, it's the more serious failure, and the other is in the new `additional_failures` list. The `heat_map` counts both.
+
+**Crashes look different in the terminal.** If a script reads that text, for example to find full file paths, switch it to `--heat-json`.
+
+**A few internal methods are gone.** They were never documented, and only drew the old crash output: the class `Minitest::Heat::Backtrace::LineCount`, and `line_count`, `backtrace_locations`, `backtrace=` and `locations=` on `Minitest::Heat::Output::Backtrace`. `Minitest::Heat::Issue.unexpected_error_message` now takes a second argument.
 
 ### Added
-- Show the run's random seed so a failure that depends on test order can be repeated. Text output starts with a line such as `--seed=12345`, and JSON includes `seed`.
-- Show an exception's whole message with `--verbose`.
-- Show the command that runs a test again, such as `bin/rails test test/models/order_test.rb:12`, with each error, failure and skip in a Rails run.
-- Print each test's name, time and marker with `--verbose`, and why a test was skipped.
-- JSON issues include `additional_failures`, a list of the test's other failures, each with its `type`, `message` and `failure_location`. It's empty when a test failed only once.
+
+- **Repeat a run in the same order.** Heat prints the run's seed, such as `--seed=12345`. Pass it back when a test only fails in a certain order. It's in the JSON too.
+- **Copy the command to rerun a test.** In Rails, each error, failure and skip shows one, such as `bin/rails test test/models/order_test.rb:12`.
+- **See more with `--verbose`.** It prints each test's name and time as it runs, why a test was skipped, and the whole message of an exception.
+- **Get every failure in the JSON.** `additional_failures` lists the others when one test fails more than once.
 
 ### Changed
-- Point to your code first when a test crashes. `◂` marks your line nearest the crash, and your other lines follow it down to the one in the test. The gems that ran between them share one line, such as `via activerecord, activesupport`, and a gem that raised gets a line of its own. The backtrace used to be its first 20 lines, so gems could push yours out.
-  - It shows up to eight of your lines, plus the test's, and counts the rest.
-  - Your files have paths from the project's folder, and a line that Ruby lists twice in a row shows once.
-  - `--verbose`, or `--backtrace` in Rails, lists every line, including those from outside the test.
-  - A crash with none of your lines still shows the first 20.
-- On Minitest 6, Heat replaces Rails' failure output, so failure details no longer appear while a Rails run is still going. They're in the report at the end. On Minitest 5 with the full `rails` gem, it already worked this way.
-- JSON's `failure_location` is your line nearest the problem, whether it's in a test or not. It used to prefer a line outside a test file, so a block in a test that failed while a helper was calling it pointed to the helper. The location is also used to order issues in text output.
-- Label a crash that Ruby's own method raised in a test, such as `Integer('x')`, a broken test on every Ruby. Ruby 3.3 and 3.4 list that method in the backtrace, so there Heat called it an error. Endless recursion inside a test file is a broken test now too. Both move from `errors` to `broken` in JSON's `statistics`, and weigh slightly less in the heat map.
-- Label a crash in a `*_spec.rb` file's own code a broken test, as in a `*_test.rb` file. It moves from `errors` to `broken` in JSON's `statistics` too.
-- Leave development files, such as CI workflows and tool settings, out of the gem.
+
+- **Your code comes first when a test crashes.** Your files have short paths, `◂` marks the line closest to the crash, and the gems in between share one line, such as `via activerecord, activesupport`. Before, gems could fill all 20 lines and push yours out.
+
+  ```text
+  JSON::ParserError: unexpected character: 'oops}' at line 1 column 11
+    json: common.rb:302 in JSON::Ext::Parser.parse
+    app/order.rb:5 in Order.import ➜ `new(JSON.parse(text))` ◂
+    app/checkout.rb:3 in Checkout.start ➜ `Order.import(text).total`
+    test/checkout_test.rb:3 in CheckoutTest#test_starts_from_a_saved_cart ➜ `Checkout.start('{"items": oops}')`
+  ```
+
+  It shows up to eight of your lines, plus the test's. To see every line, use `--verbose`, or `--backtrace` in Rails.
+- **Rails failures appear once, at the end of the run.** On Minitest 6, Rails also printed each one while the tests were still running.
+- **The gem is smaller.** It no longer includes files only used to develop Heat.
 
 ### Fixed
-- Show the methods behind endless recursion once, with how many times they repeat, such as `(repeats 10,902 times)`. The backtrace printed `(Unrecognized File)` for each one, and the heat map and JSON pointed to the line that started the recursion instead of the one that repeats.
-- Name Ruby's own methods in a backtrace, such as `ruby: kernel:325 in Kernel#Integer`, and show the original line for code without a file, such as an `eval`. Both printed `(Unrecognized File)`.
-- Point a crash to your code when a helper wraps every test, such as a `run` method in `test_helper.rb`. The heat map listed the helper instead of the tests, and JSON's `failure_location` could name it too.
-- Name each test in the heat map when several crash on the same line of a shared `setup`, instead of repeating that line.
-- Name the file in a failure's heading when the line it points to is in a different test file.
-- Treat a folder whose name only starts like the project's, such as `app-client` beside `app`, as outside the project.
-- Fail the run, and show its failures, when you press Ctrl-T on macOS or BSD to check on it before the first failure. Heat reported a passing run and exited with 0.
-- Print each failure once in Rails on Minitest 6, instead of once from Rails and once from Heat. On Minitest 5, this happened only when Rails' plugin loaded before Heat's, and Rails' text then got into `--heat-json` too.
-- Make `--fail-fast` work in Rails. When Heat's plugin loaded before Rails', as on Minitest 5 with the full `rails` gem, the option was ignored. Otherwise, the run stopped but Heat's report left out the failure.
-- Report a test that a crashed parallel Rails process never finished, instead of saying Heat couldn't record it.
-- Say when an exception's message was shortened. Text output shows the first line, up to 200 characters, and used to drop the rest silently, such as a validation error's list of problems. JSON already had the whole message.
-- Show every failure when one test fails more than once. When an assertion failed and `teardown` then raised, Heat labeled the test an error, showed only the assertion's message, and never mentioned the `teardown` error. Now the error comes first and the assertion is listed beneath it. For these tests, the JSON `type`, `message` and `failure_location` describe the most serious failure instead of the first one. A test that skips and then raises in `teardown` changes the same way: it already failed the run, and now shows why.
-- Show an error whose backtrace has no line numbers, instead of saying Heat couldn't display it.
-- List failing files in the heat map when other files have several skipped or very slow tests. Those files could take all five places in the list and then not be shown, so the heat map left out failing files or came out empty.
-- Rank files in the heat map only by the problems it shows. A file with one failure and several skipped tests came before a file with three failures, and its skipped tests were listed as if they were problems. In a run with skips and no failures, very slow tests did the same.
-- List equally serious files in the heat map by path. The order could change from run to run, and so could which files were left out.
-- Say how many files the heat map leaves out, such as `(2 more files with problems)`.
-- Show the right lines after a test changes folders, or deletes the one it's in. Failures in a file run by its relative path said `(Unrecognized File)`. When the folder was gone, Heat failed a passing run that had a slow test, and lost the details of failures.
-- Report failures in a file whose relative path has non-ASCII characters under a non-UTF-8 locale.
-- Give a run that was interrupted during a test the JSON `status` `failed`. It said `passed` when the tests that finished had passed.
-- Leave slow tests in `inherently_slow_paths` out of JSON's `issues` and `heat_map`. They were listed with the type `success`.
-- Print the JSON when a test's name has bytes that aren't valid UTF-8.
-- Show the line that failed in a `*_spec.rb` file. Heat showed the line where the test starts.
-- Work with plugins that ask Minitest's reporters where to print. When Heat had loaded first, they stopped the run with a `NoMethodError` for `io`. With `--heat-json`, anything they print goes to the same place as the JSON.
-- Link to the changelog from the gem's page on RubyGems. The link was broken.
+
+#### Finding the Problem
+
+- **A failing `teardown` no longer hides.** If an assertion failed and then `teardown` crashed, Heat called the test an error but showed only the assertion. Now you see both:
+
+  ```text
+  Broken Test · Total
+  test/upload_test.rb:6 ➜ 3
+    raise "couldn't delete the upload"
+  RuntimeError: couldn't delete the upload
+    test/upload_test.rb:3 in UploadTest#teardown ➜ `raise "couldn't delete the upload"` ◂
+
+  Also Failure · test/upload_test.rb:7
+    assert_equal 20, 15
+  Expected: 20
+    Actual: 15
+  ```
+
+- **Spec files point to the line that failed.** Failures in `*_spec.rb` files pointed to the `it` line.
+- **Shared helpers no longer take the blame.** If `test_helper.rb` wraps every test, a crash now points to your code instead of the wrapper. When several tests crash on the same line of a shared `setup`, the heat map names each test.
+- **Long messages say when they've been cut.** Heat shows the first line of an exception's message, and used to drop the rest without saying so.
+- **A method that calls itself forever takes a line or two.** Heat shows it once with a count, such as `(repeats 10,902 times)`, instead of filling the screen with `(Unrecognized File)`.
+- **Ruby's own methods have names.** A crash inside one shows `ruby: kernel:288 in Kernel#Integer` instead of `(Unrecognized File)`. Code run with `eval` shows its original line.
+- **The heading names the file** when a failure is in a different test file from the test.
+- **Similar folder names no longer get mixed up.** With your project in `app`, files in `app-client` beside it counted as yours.
+
+#### The Heat Map
+
+- **Failing files always come first.** Files with only skipped or very slow tests could take all five places, so the heat map left out failing files or came out empty.
+- **Only the problems shown decide the order.** A file with one failure and several skips could rank above a file with three failures. Files that tie are now in alphabetical order, so the list stays the same from run to run.
+- **It says when there's more,** such as `(2 more files with problems)`.
+
+#### Right Results, Every Time
+
+- **Pressing Ctrl-T no longer turns a failing run into a passing one.** On macOS and BSD, checking progress before the first failure made Heat report success.
+- **`--fail-fast` works in Rails.** Depending on your setup, it was ignored, or the run stopped without showing the failure.
+- **A run you stop partway says `failed` in the JSON.** It said `passed` if the tests that had finished passed.
+- **Tests can change or delete the folder they're in.** That cost you line numbers, and could fail a run where every test passed.
+- **A test that never finished is reported** when a parallel Rails process crashes.
+- **Tests you've marked as slow on purpose stay out of the JSON's problem lists.** Files under `inherently_slow_paths` were still listed.
+- **Unusual text no longer gets in the way.** Heat handles accented file paths on systems that aren't set to UTF-8, test names with invalid characters, and errors without line numbers.
+- **Heat works with more plugins.** One that asked Heat where to print could stop the run before any test.
+- **The changelog link on RubyGems works.**
 
 ## [2.2.1] - 2026-09-24
 
