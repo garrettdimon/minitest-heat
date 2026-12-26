@@ -109,6 +109,7 @@ class Minitest::Heat::LocationTest < Minitest::Test
         FileUtils.mkdir_p('vendor/bundle')
         FileUtils.touch('vendor/bundle/heat.rb')
 
+        @location.define_singleton_method(:project_root_dir) { directory }
         @location.raw_pathname = File.expand_path('vendor/bundle/heat.rb')
         assert @location.bundled_file?
         refute @location.binstub_file?

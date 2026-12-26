@@ -137,6 +137,7 @@ class Minitest::Heat::IssueTest < Minitest::Test
     )
 
     assert_equal :success, issue.type
+    refute issue.hit?
   ensure
     Minitest::Heat.configure do |config|
       config.inherently_slow_paths = []
@@ -158,6 +159,7 @@ class Minitest::Heat::IssueTest < Minitest::Test
     )
 
     assert_equal :success, issue.type
+    refute issue.hit?
   ensure
     Minitest::Heat.configure do |config|
       config.inherently_slow_paths = []
@@ -222,6 +224,12 @@ class Minitest::Heat::IssueTest < Minitest::Test
 
     assert_equal 'command printed naïve', issue.message
     assert_includes JSON.generate(issue.to_h), 'command printed naïve'
+  end
+
+  def test_names_with_invalid_bytes_are_utf8
+    issue = ::Minitest::Heat::Issue.new(test_class: "Caf\xE9", test_identifier: "test_caf\xE9", test_location: @location)
+
+    assert_equal(["Caf\uFFFD", "test_caf\uFFFD"], JSON.parse(JSON.generate(issue.to_h)).values_at('test_class', 'test_name'))
   end
 
   def test_unexpected_error_message_matches_minitest

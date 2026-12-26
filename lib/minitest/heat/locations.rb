@@ -60,7 +60,7 @@ module Minitest
       #   line from within the test where the problem occurred
       #
       # @return [Location] the final location from the test files
-      def test_failure = backtrace.test_locations.any? ? backtrace.test_locations.first : test_definition
+      def test_failure = (@test_failure ||= backtrace.project_locations.find { |location| in_tests?(location) } || test_definition)
 
       # Returns the final source code location based on the backtrace
       #
@@ -78,6 +78,16 @@ module Minitest
       # @return [Location] the last location from the backtrace or the test location if a backtrace
       #   was not passed to the initializer
       def final = backtrace.locations.find { |location| !location.internal? } || backtrace.locations.first || test_definition
+
+      private
+
+      # A `*_spec.rb` file only counts when it defines the test, because an app can have a file such
+      #   as `product_spec.rb` that isn't one
+      def in_tests?(location)
+        return true if location.test_file?
+
+        location.filename.end_with?('_spec.rb') && location.pathname == test_definition.pathname
+      end
     end
   end
 end

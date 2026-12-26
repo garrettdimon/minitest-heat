@@ -13,42 +13,56 @@ module Minitest
         end
 
         def tokens
-          results.heat_map.file_hits.each do |hit|
-            # Focus on the relevant issues based on most significant problems. i.e. If there are
-            # legitimate failures or errors, skips and slows aren't relevant
-            next unless relevant_issue_types?(hit)
+          files = relevant_files
+          most_files = Heat::Map::MAXIMUM_FILES_TO_SHOW
 
+          files.take(most_files).each do |hit|
             # Add a new line
             @tokens << [[:muted, '']]
 
             # Build the summary line for the file
             @tokens << file_summary_tokens(hit)
 
-            # Get the set of line numbers that appear more than once
-            repeated_line_numbers = find_repeated_line_numbers_in(hit)
-
             # Only display more details if the same line number shows up more than once
-            next unless repeated_line_numbers.any?
-
-            repeated_line_numbers.each do |line_number|
-              # Get the backtraces for the given line numbers
-              traces = hit.lines[line_number.to_s]
-
-              # If there aren't any traces there's no way to provide additional details
-              break unless traces.any?
-
-              # A short summary explaining the details that will follow
-              @tokens << [[:default, "  Line #{line_number}"], [:muted, ' issues triggered from:']]
-
-              # The last relevant location for each error's backtrace
-              @tokens += origination_sources(traces)
-            end
+            @tokens += repeated_lines_tokens(hit)
           end
 
-          @tokens
+          @tokens += unlisted_files_tokens(files.size - most_files)
         end
 
         private
+
+        # Focus on the relevant issues based on most significant problems. i.e. If there are
+        # legitimate failures or errors, skips and slows aren't relevant. That has to happen before
+        # the list is shortened, or files with only skips and slows take the place of failing ones.
+        #
+        # Files rank only by the issues shown for them, and equal ones by path. Otherwise, issues
+        # that aren't shown, or the order the tests ran in, would decide which files get listed.
+        def relevant_files
+          types = relevant_issue_types
+          files = results.heat_map.hits.values.select { |hit| relevant_issue_types?(hit) }
+
+          files.sort_by { |hit| [-hit.weight(types), hit.pathname.to_s] }
+        end
+
+        def unlisted_files_tokens(count)
+          return [] unless count.positive?
+
+          files = count == 1 ? 'file' : 'files'
+          problems = ' with problems' if results.problems?
+
+          [[[:muted, '']], [[:muted, "(#{count} more #{files}#{problems})"]]]
+        end
+
+        def repeated_lines_tokens(hit)
+          repeated_lines(hit).flat_map do |line_number, traces|
+            # A short summary explaining the details that will follow
+            summary = [[:default, "  Line #{line_number}"], [:muted, ' issues triggered from:']]
+
+            # The last relevant location for each error's backtrace
+            [summary, *origination_sources(traces)]
+          end
+        end
 
         def origination_sources(traces)
           shared_origins = traces.filter_map { |trace| trace.locations.last&.to_a }.tally
@@ -107,17 +121,14 @@ module Minitest
           intersection_issue_types.any?
         end
 
-        def find_repeated_line_numbers_in(hit)
-          repeated_line_numbers = []
+        # @return [Array<Array>] each line number with more than one issue, in order, with its traces
+        def repeated_lines(hit)
+          types = relevant_issue_types
 
-          hit.lines.each_pair do |line_number, traces|
-            # If there aren't multiple traces for a line number, it's not a repeat
-            next unless traces.size > 1
-
-            repeated_line_numbers << Integer(line_number)
-          end
-
-          repeated_line_numbers.sort
+          hit.lines
+             .transform_values { |traces| traces.select { |trace| types.include?(trace.type) } }
+             .select { |_, traces| traces.size > 1 }
+             .sort_by { |line_number, _| Integer(line_number) }
         end
 
         def pathname(hit)

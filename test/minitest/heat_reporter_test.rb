@@ -4,6 +4,7 @@ require 'test_helper'
 require 'minitest/heat_reporter'
 require 'stringio'
 require 'json'
+require 'tmpdir'
 
 class Minitest::HeatReporterTest < Minitest::Test
   def setup
@@ -69,6 +70,46 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute output.strip.start_with?('{')
   end
 
+  def test_remembers_the_starting_folder_until_the_report
+    outside_a_run do
+      2.times do
+        in_folder do |folder|
+          reporter = Minitest::HeatReporter.new(@io).tap(&:start)
+
+          in_folder { assert_equal folder, Minitest::Heat.project_root }
+          reporter.report
+          in_folder { |other| assert_equal other, Minitest::Heat.project_root }
+        end
+      end
+    end
+  end
+
+  def test_forgets_the_starting_folder_when_the_report_fails
+    outside_a_run do
+      in_folder do
+        @reporter.start
+        @reporter.define_singleton_method(:output_text) { raise 'broken pipe' }
+
+        assert_raises(RuntimeError) { @reporter.report }
+      end
+
+      assert_equal Dir.pwd, Minitest::Heat.project_root
+    end
+  end
+
+  def test_a_reporter_inside_a_run_leaves_the_remembered_folder_alone
+    outside_a_run do
+      root = Dir.pwd
+      @reporter.start
+
+      in_folder do
+        Minitest::HeatReporter.new(@io).tap(&:start).report
+
+        assert_equal root, Minitest::Heat.project_root
+      end
+    end
+  end
+
   def test_starts_with_the_seed
     Minitest::HeatReporter.new(@io, seed: 12_345).start
 
@@ -79,6 +120,10 @@ class Minitest::HeatReporterTest < Minitest::Test
     @reporter.start
 
     assert_equal "\n\n", @io.string
+  end
+
+  def test_shares_the_stream_it_prints_to
+    assert_same @io, @reporter.io
   end
 
   def test_json_has_the_seed
@@ -104,6 +149,46 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute reporter.passed?
   end
 
+  # A test's result always arrives, unless the run was interrupted
+  def test_json_fails_when_an_announced_test_has_no_result
+    status = json_status do |reporter|
+      run_test(reporter, 'test_first')
+      reporter.prerecord(self.class, 'test_second')
+    end
+
+    assert_equal 'failed', status
+  end
+
+  # Rails 7.1 doesn't announce tests in other processes, and records them from other threads
+  def test_json_fails_when_only_an_unannounced_test_has_a_result
+    status = json_status do |reporter|
+      reporter.prerecord(self.class, 'test_first')
+      Thread.new { reporter.record(build_result('test_second', time: 0.0)) }.join
+    end
+
+    assert_equal 'failed', status
+  end
+
+  def test_json_passes_when_threads_finish_out_of_order
+    status = json_status do |reporter|
+      run_test(reporter, 'test_first') { Thread.new { run_test(reporter, 'test_second') }.join }
+    end
+
+    assert_equal 'passed', status
+  end
+
+  def test_json_passes_when_no_test_is_announced
+    assert_equal('passed', json_status { |reporter| reporter.record(build_result('test_first', time: 0.0)) })
+  end
+
+  # Minitest asks this partway through a run when someone presses Ctrl-T
+  def test_passes_so_far_while_a_test_is_running
+    @reporter.start
+    @reporter.prerecord(self.class, 'test_first')
+
+    assert @reporter.passed?
+  end
+
   # Tests in threads finish out of order, and Rails 7.1 doesn't announce tests in other processes
   def test_verbose_names_every_result
     reporter = Minitest::HeatReporter.new(@io, verbose: true)
@@ -117,6 +202,34 @@ class Minitest::HeatReporterTest < Minitest::Test
   end
 
   private
+
+  # This suite's own reporter already remembers the folder
+  def outside_a_run
+    original = Minitest::Heat.project_root
+    Minitest::Heat.project_root = nil
+    yield
+  ensure
+    Minitest::Heat.project_root = original
+  end
+
+  def in_folder
+    Dir.mktmpdir { |folder| Dir.chdir(folder) { yield Dir.pwd } }
+  end
+
+  def json_status
+    io = StringIO.new
+    reporter = Minitest::HeatReporter.new(io, heat_json: true).tap(&:start)
+    yield reporter
+    reporter.report
+
+    JSON.parse(io.string).fetch('status')
+  end
+
+  def run_test(reporter, name)
+    reporter.prerecord(self.class, name)
+    yield if block_given?
+    reporter.record(build_result(name, time: 0.0))
+  end
 
   def build_result(name, time: nil)
     result = Minitest::Result.from(self.class.new(name))

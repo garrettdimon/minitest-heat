@@ -46,6 +46,21 @@ class Minitest::HeatPluginTest < Minitest::Test
     assert_includes "#{stdout}#{stderr}", 'invalid option: --heat-json'
   end
 
+  # A plugin finds where to print by asking the reporters that are already there
+  def test_other_plugins_can_print_where_heat_does
+    stdout, stderr, status = run_script(<<~RUBY)
+      require 'minitest/heat_plugin'
+      def Minitest.plugin_other_init(_options)
+        reporter.io.puts 'asked every reporter'
+        reporter.reporters.grep(Minitest::HeatReporter).first.io.puts 'asked Heat'
+      end
+      Minitest.extensions.concat(%w[heat other])
+    RUBY
+
+    assert status.success?, stderr
+    assert_equal ['asked every reporter', 'asked Heat'], stdout.lines(chomp: true).first(2)
+  end
+
   private
 
   def run_script(activation, *)

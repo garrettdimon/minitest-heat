@@ -40,6 +40,31 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
     end
   RUBY
 
+  # Run by its relative path, which Ruby then uses for the test's location. Minitest 6 can't handle
+  # a program name with non-ASCII characters in this locale, so the program gets another name.
+  RELATIVE_TEST = <<~RUBY
+    $0 = 'tests'
+    require 'minitest/autorun'
+    Minitest.load :heat if Minitest::VERSION.to_i >= 6
+    require 'minitest/heat'
+    Minitest::Heat.configure { |config| config.slow_threshold = 0.01 }
+
+    class RelativePathTest < Minitest::Test
+      def test_failure = flunk
+      def test_slow = sleep(0.02)
+    end
+  RUBY
+
+  def test_reports_a_file_with_a_relative_non_ascii_path
+    { 'test_failure' => 1, 'test_slow' => 0 }.each do |test, exit_status|
+      stdout, stderr, status = run_project({ 'commandé_test.rb' => RELATIVE_TEST }, 'commandé_test.rb', '--name', test, '--heat-json')
+      locations = JSON.parse(stdout).fetch('issues').map { |issue| issue.fetch('test_location').fetch('file') }
+
+      assert_equal exit_status, status.exitstatus, stderr
+      assert_equal ['commandé_test.rb'], locations, stdout
+    end
+  end
+
   def test_json_output_reports_every_issue
     stdout, stderr, status = run_suite('--heat-json')
     issues = JSON.parse(stdout).fetch('issues')
@@ -72,7 +97,7 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
     assert_equal 1, status.exitstatus, stderr
     refute_includes stdout + stderr, 'Sorry'
     assert_includes stdout, 'file contained café'
-    assert_includes stdout, "ArgumentError: naïve failure\n▸ thing.rb:2 in "
+    assert_includes stdout, "ArgumentError: naïve failure\n  thing.rb:2 in "
     assert_includes stdout, 'Expected: 1'
     assert_includes stdout, 'RuntimeError: teardown naïve'
     assert_includes stdout, 'assertion naïve'
@@ -80,17 +105,19 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
 
   private
 
-  def run_suite(*options)
+  def run_suite(*)
+    run_project({ 'thing.rb' => SOURCE, 'data.txt' => "café\n", 'encoding_scenario_test.rb' => TEST }, 'encoding_scenario_test.rb', *)
+  end
+
+  def run_project(files, *)
     Dir.mktmpdir do |tmp|
       project = File.join(tmp, 'café')
       Dir.mkdir(project)
-      File.write(File.join(project, 'thing.rb'), SOURCE)
-      File.write(File.join(project, 'data.txt'), "café\n")
-      File.write(File.join(project, 'encoding_scenario_test.rb'), TEST)
+      files.each { |name, text| File.write(File.join(project, name), text) }
 
       stdout, stderr, status = Open3.capture3(
         { 'LC_ALL' => 'C', 'LANG' => 'C', 'MT_NO_PLUGINS' => nil },
-        RbConfig.ruby, "-I#{LIB}", 'encoding_scenario_test.rb', *options,
+        RbConfig.ruby, "-I#{LIB}", *,
         chdir: project, binmode: true
       )
       [stdout.force_encoding(Encoding::UTF_8), stderr.force_encoding(Encoding::UTF_8), status]

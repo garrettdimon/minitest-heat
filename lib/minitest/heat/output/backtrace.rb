@@ -9,7 +9,7 @@ module Minitest
         GEM_COUNT = 3
 
         INDENTATION = [:default, '  '].freeze
-        NEAREST = [:error, '▸ '].freeze
+        NEAREST = [:error, ' ◂'].freeze
 
         attr_reader :locations, :backtrace
 
@@ -28,7 +28,8 @@ module Minitest
           prepare(rows)
 
           rows.map do |kind, value|
-            [value.equal?(nearest) ? NEAREST : INDENTATION, *row_tokens(kind, value)]
+            row = [INDENTATION, *row_tokens(kind, value)]
+            value.equal?(nearest) ? [*row, NEAREST] : row
           end
         end
 
