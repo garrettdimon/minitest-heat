@@ -4,8 +4,6 @@ require_relative '../support/heat_activation'
 require 'minitest/heat'
 require 'tmpdir'
 
-Minitest::Heat.configure { |config| config.slow_threshold = 0.01 }
-
 module LeavesFolder
   def self.go(delete: false)
     folder = Dir.mktmpdir
@@ -35,5 +33,8 @@ class LeavesFolderTest < Minitest::Test
     flunk 'failed after leaving'
   end
 
-  def test_2_slow = sleep(0.02)
+  # Only this test lowers the threshold, so the others never count as slow on a busy machine
+  def test_2_slow
+    Minitest::Heat.configure { |config| config.slow_threshold = 0.0 }
+  end
 end
