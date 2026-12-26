@@ -18,7 +18,7 @@ jobs:
       checks: read
       contents: read
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
     - name: Verify tag is on main branch
@@ -93,16 +93,16 @@ jobs:
       id-token: write
       contents: read
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Set up Ruby
-      uses: ruby/setup-ruby@v1
+      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
       with:
         ruby-version: '3.4'
         bundler-cache: true
     - name: Build gem
       run: gem build minitest-heat.gemspec
     - name: Push to RubyGems
-      uses: rubygems/release-gem@v1
+      uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1.5.0
 
   github-release:
     name: GitHub Release
@@ -112,7 +112,7 @@ jobs:
       contents: write
     steps:
     - name: Create GitHub Release
-      uses: softprops/action-gh-release@v3
+      uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
       with:
         name: v${{ needs.validate.outputs.version }}
         body: |

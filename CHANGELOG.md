@@ -17,6 +17,7 @@
 - JSON's `failure_location` is your line nearest the problem, whether it's in a test or not. It used to prefer a line outside a test file, so a block in a test that failed while a helper was calling it pointed to the helper. The location is also used to order issues in text output.
 - Label a crash that Ruby's own method raised in a test, such as `Integer('x')`, a broken test on every Ruby. Ruby 3.3 and 3.4 list that method in the backtrace, so there Heat called it an error. Endless recursion inside a test file is a broken test now too. Both move from `errors` to `broken` in JSON's `statistics`, and weigh slightly less in the heat map.
 - Label a crash in a `*_spec.rb` file's own code a broken test, as in a `*_test.rb` file. It moves from `errors` to `broken` in JSON's `statistics` too.
+- Leave development files, such as CI workflows and tool settings, out of the gem.
 
 ### Fixed
 - Show the methods behind endless recursion once, with how many times they repeat, such as `(repeats 10,902 times)`. The backtrace printed `(Unrecognized File)` for each one, and the heat map and JSON pointed to the line that started the recursion instead of the one that repeats.

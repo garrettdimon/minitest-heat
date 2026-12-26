@@ -215,7 +215,7 @@ bundle exec rake test TESTOPTS="--heat-json" > results.json
 ## Development
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `bundle exec rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
 
-To install this gem onto your local machine, run `bundle exec rake install`. For release instructions, see [RELEASING.md](RELEASING.md).
+To install this gem onto your local machine, run `bundle exec rake install`. For release instructions, see [RELEASING.md](https://github.com/garrettdimon/minitest-heat/blob/main/RELEASING.md).
 
 ### Running Tests
 
