@@ -56,6 +56,23 @@ class Minitest::HeatUnfinishedRunTest < Minitest::Test
     refute next_test[:started]
   end
 
+  # Ending one would run its cleanup, and an `exit(0)` there could make the run pass
+  def test_tests_in_other_threads_are_not_ended_partway
+    started = Queue.new
+    thread = Thread.new do
+      Thread.current.abort_on_exception = true
+      @reporter.prerecord(self.class, 'test_slow')
+      started << true
+      sleep
+    end
+    started.pop
+    capture_io { @reporter.report_unfinished_run }
+
+    assert_nil thread.join(0.02)
+  ensure
+    thread.kill
+  end
+
   # As Minitest's `-Werror` option does
   def test_an_unfinished_run_is_reported_when_warnings_raise
     @reporter.define_singleton_method(:warn) { |*| raise 'warned' }
