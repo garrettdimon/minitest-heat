@@ -31,26 +31,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.2', '3.3', '3.4', '4.0']
+        ruby: ['3.2', '3.3', '3.4', '4.0', '4.1']
         minitest: ['~> 5.0', '~> 6.0']
         include:
         - ruby: '3.2'
           minitest: '= 5.22.3'
         - ruby: '3.2'
           minitest: '= 6.0.0'
-        # Ruby 4.1 is a preview, so a failure shows but doesn't block a merge. It uses
-        # the Bundler that comes with Ruby because 2.7.2 can't run on it. Once 4.1.0 is
-        # out, add '4.1' to the ruby lists here and in required-tests, and replace these
-        # two entries with one that has only `ruby: '4.1'` and `bundler: default`.
+        # Ruby 4.1 uses the Bundler that comes with it because 2.7.2 can't run on it
         - ruby: '4.1'
-          minitest: '~> 5.0'
-          preview: true
           bundler: default
-        - ruby: '4.1'
-          minitest: '~> 6.0'
-          preview: true
-          bundler: default
-    continue-on-error: ${{ matrix.preview || false }}
     timeout-minutes: 10
     env:
       MINITEST_VERSION: ${{ matrix.minitest }}
@@ -89,7 +79,7 @@ jobs:
     if: ${{ always() }}
     strategy:
       matrix:
-        ruby: ['3.2', '3.3', '3.4', '4.0']
+        ruby: ['3.2', '3.3', '3.4', '4.0', '4.1']
     runs-on: ubuntu-latest
     env:
       TEST_RESULT: ${{ needs.test.result }}
