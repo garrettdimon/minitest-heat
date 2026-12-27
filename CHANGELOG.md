@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-27
+
 ### Fixed
 - Failures point to your code when gems are installed inside the project, such as in `.bundle`.
 
