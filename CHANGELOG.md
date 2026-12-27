@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Fixed
+- Failures point to your code when gems are installed inside the project, such as in `.bundle`.
+
 ## [2.3.0] - 2026-12-27
 
 Crash output now starts with your code instead of the full backtrace, and failures are reported more completely in Rails, spec files and runs that end early.

@@ -11,7 +11,7 @@ module SubprocessHelpers
   CLEARED = %w[MT_NO_PLUGINS RAILS_ENV RAILS_MINITEST_PLUGIN SEED TESTOPTS].to_h { |name| [name, nil] }.freeze
 
   # @return [Array(String, String, Process::Status)] standard output, standard error and status
-  def run_child(*, env: {})
-    Open3.capture3(CLEARED.merge(env), RbConfig.ruby, '-Ilib', *, chdir: ROOT)
+  def run_child(*, env: {}, chdir: ROOT)
+    Open3.capture3(CLEARED.merge(env), RbConfig.ruby, "-I#{ROOT}/lib", *, chdir: chdir)
   end
 end

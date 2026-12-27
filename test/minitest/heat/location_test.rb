@@ -215,6 +215,18 @@ class Minitest::Heat::LocationTest < Minitest::Test
     assert @location.project_file?
   end
 
+  def test_gems_installed_inside_the_project_are_not_project_files
+    @location.raw_pathname = Minitest::Heat.minitest_test_path
+    gem_home = Gem.path.find { |path| Minitest::Heat.minitest_test_path.start_with?("#{path}/gems/") }
+
+    [File.dirname(gem_home), '/'].each do |root|
+      @location.define_singleton_method(:project_root_dir) { root }
+
+      assert @location.bundled_file?
+      refute @location.project_file?
+    end
+  end
+
   # Such as with Bundler's path set to `.bundle`
   def test_recognizes_minitests_test_file_when_its_installed_inside_the_project
     @location.raw_pathname = Minitest::Heat.minitest_test_path

@@ -130,10 +130,10 @@ module Minitest
       # @return [Boolean] true if the file is in the project (source code or test) but not vendored
       def project_file? = within?(project_root_dir) && !bundled_file? && !binstub_file?
 
-      # Determines if the file is in the project `vendor/bundle` directory.
+      # Determines if the file belongs to a gem that's installed inside the project.
       #
-      # @return [Boolean] true if the file is in `<project_root>/vendor/bundle
-      def bundled_file? = within?("#{project_root_dir}/vendor/bundle")
+      # @return [Boolean] true if the file is in one of the project's gem folders
+      def bundled_file? = project_gem_folders.any? { |folder| within?(folder) }
 
       # Determines if the file is in the project `bin` directory. With binstub'd gems, they'll
       #   appear to be source code because the code is located in the project directory. This helps
@@ -177,9 +177,18 @@ module Minitest
       private
 
       # Compares whole folder names, so `/work/app-client` isn't within `/work/app`
-      def within?(directory) = "#{path}/".start_with?("#{directory.chomp('/')}/")
+      def within?(directory, folder: path) = "#{folder}/".start_with?("#{directory.chomp('/')}/")
 
       def project_root_dir = Heat.project_root
+
+      # Where gems are installed inside the project: `vendor/bundle`, and wherever RubyGems and Bundler
+      #   say, such as `.bundle`. A gem that's loaded from the project's own code isn't in these.
+      def project_gem_folders
+        gem_homes = defined?(Gem.path) ? Gem.path.map { |path| Heat.utf8(path) } : [] # RubyGems can be off
+        installed = gem_homes.flat_map { |home| [File.join(home, 'gems'), File.join(home, 'bundler', 'gems')] }
+
+        [File.join(project_root_dir, 'vendor', 'bundle'), *installed].select { |folder| within?(project_root_dir, folder: folder) }
+      end
 
       def seconds_ago = (Time.now - mtime).to_i
     end

@@ -60,11 +60,13 @@ if ARGV.first == 'test'
 end
 ```
 
-Rails prints a line such as "Running 80 tests in parallel using 8 processes" before the JSON. To save only the JSON, run the tests in one process:
+Rails prints a line such as "Running 80 tests in parallel using 8 processes" before the JSON. Run the tests in one process to leave it out:
 
 ```bash
 PARALLEL_WORKERS=1 bin/rails test --heat-json > results.json
 ```
+
+When a system test fails, Rails also prints the path to its screenshot before the JSON, so start reading at the first line that begins with `{`.
 
 Don't combine `--heat-json` with Rails' `--profile`, which prints its table after the JSON.
 
