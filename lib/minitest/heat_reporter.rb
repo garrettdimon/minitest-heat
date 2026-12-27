@@ -139,7 +139,6 @@ module Minitest
       end
     ensure
       Heat.project_root = nil if @remembered_project_root
-      @test_threads.clear_queue
     end
 
     # Reports on the tests that ran when something ended the run before Minitest asked for the report,

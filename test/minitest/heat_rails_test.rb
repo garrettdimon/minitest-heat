@@ -109,13 +109,6 @@ class Minitest::HeatRailsTest < Minitest::Test
     assert_operator JSON.parse(stdout).fetch('statistics').fetch('failures'), :>=, 1
   end
 
-  def test_tests_run_again_in_the_same_process_after_threads_stop
-    stdout, stderr, = run_child('test/files/test_two_runs.rb')
-
-    assert_includes stderr, 'passed: [false, false]'
-    assert_equal 2, stdout.scan(/^\d+ Failures?/).length
-  end
-
   def test_json_is_the_only_output_with_every_option
     stdout, _, status = run_fixture('failure', '--heat-json', '--verbose', '--fail-fast', '--seed=12345')
     result = JSON.parse(stdout)

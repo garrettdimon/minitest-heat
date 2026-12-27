@@ -68,41 +68,7 @@ class Minitest::Heat::TestThreadsTest < Minitest::Test
     assert thread[:continued]
   end
 
-  def test_clears_tests_that_never_ran_after_ending_threads
-    in_thread_during_a_test(parallel: true) { @test_threads.stop }
-
-    assert_empty(queue_after_clearing { |executor| executor })
-    assert_empty(queue_after_clearing { |executor| RailsExecutor.new(executor) })
-  end
-
-  def test_keeps_the_queue_when_no_thread_ended
-    in_thread_during_a_test(parallel: true) { @test_threads.running_a_test? }
-
-    refute_empty(queue_after_clearing { |executor| executor })
-  end
-
-  # Rails keeps Minitest's executor in a private method
-  class RailsExecutor
-    def initialize(executor) = @executor = executor
-
-    private
-
-    def parallel_executor = @executor
-  end
-
   private
-
-  # The queue of an executor that had a test left. The block returns what Minitest uses as its executor.
-  def queue_after_clearing
-    original = Minitest.parallel_executor
-    executor = Minitest::Parallel::Executor.new(2)
-    executor << :test
-    Minitest.parallel_executor = yield(executor)
-    @test_threads.clear_queue
-    executor.instance_variable_get(:@queue)
-  ensure
-    Minitest.parallel_executor = original
-  end
 
   # Yields while the thread is partway through a test, then waits for the thread to end
   def in_thread_during_a_test(parallel:)

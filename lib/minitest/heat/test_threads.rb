@@ -45,18 +45,6 @@ module Minitest
         @parallel.to_a.each(&:kill)
       end
 
-      # Tests that never ran stay queued when threads end early. If this process ran tests again, its
-      #   threads would end without running any, and the run would pass.
-      def clear_queue
-        return unless @stopping && @parallel.any?
-
-        executor = Minitest.parallel_executor
-        # Rails wraps Minitest's executor in its own
-        executor = executor.send(:parallel_executor) if executor.respond_to?(:parallel_executor, true)
-        # Minitest has no public way to do this
-        executor.instance_variable_get(:@queue)&.clear
-      end
-
       private
 
       def end_if_stopping(thread)
