@@ -33,8 +33,6 @@ module Minitest
     # processes, it raises this again in each one that fails, and Ruby prints it as the process ends.
     # Without a backtrace, that's one line instead of a page for each failure.
     class FailFast < Interrupt
-      def initialize(message = 'Stopped after a failure') = super
-
       def backtrace = []
     end
 
@@ -98,7 +96,7 @@ module Minitest
       return unless stop_after?(result)
 
       @test_threads.stop
-      raise FailFast unless @test_threads.parallel?
+      raise FailFast, 'Stopped after a failure' unless @test_threads.parallel?
     end
 
     # Records the data from a result.
