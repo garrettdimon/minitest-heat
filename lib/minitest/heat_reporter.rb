@@ -40,6 +40,7 @@ module Minitest
       @options = options
       @recording_error = false
       @reported = false
+      @stopping = false
       @threads_running_tests = Set.new
 
       @timer =    Heat::Timer.new
@@ -80,6 +81,8 @@ module Minitest
     # After the run ends, Rails also records the tests that a crashed parallel process never ran.
     # They have no time. Nothing is left to stop then, and raising would skip the report.
     def record(result)
+      end_thread_after_stop
+
       # Other threads can still be finishing tests when an early stop prints the report
       return if @reported
 
@@ -180,8 +183,16 @@ module Minitest
     # comes from a thread running tests in parallel after every test was handed out, so the report
     # has to wait until Minitest is done.
     def stop_run
+      @stopping = true
       Minitest.after_run { report unless @reported }
       raise Interrupt
+    end
+
+    # An interrupt in a thread running tests also interrupts the main thread, and a second one would
+    # cut off the report. So once the run is stopping, the other threads end after their current
+    # test. Processes running tests in parallel don't have this problem: each needs its own interrupt.
+    def end_thread_after_stop
+      Thread.exit if @stopping && Thread.current.abort_on_exception
     end
 
     # The command that runs Rails tests, when they're running. Rails' plugin does the same check

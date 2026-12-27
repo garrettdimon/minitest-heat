@@ -60,6 +60,14 @@ class Minitest::HeatRailsTest < Minitest::Test
     refute_includes stdout, 'Rails printed'
   end
 
+  def test_fail_fast_reports_when_several_threads_fail_together
+    threads = { 'HEAT_TEST_THREADS' => '1', 'MT_CPU' => '10' }
+    stdout, _, status = run_fixture('together_\d', '--fail-fast', '--heat-json', env: threads)
+
+    assert_equal 1, status.exitstatus
+    assert_operator JSON.parse(stdout).fetch('statistics').fetch('failures'), :>=, 1
+  end
+
   def test_json_is_the_only_output_with_every_option
     stdout, _, status = run_fixture('failure', '--heat-json', '--verbose', '--fail-fast', '--seed=12345')
     result = JSON.parse(stdout)

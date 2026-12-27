@@ -32,6 +32,15 @@ module Minitest
   extensions.unshift('stand_in')
 end
 
+# Gives other threads time to fail once the run is stopping
+module SlowReport
+  def report
+    sleep 0.1
+    super
+  end
+end
+Minitest::HeatReporter.prepend(SlowReport) if ENV['HEAT_TEST_THREADS']
+
 # Run only in a subprocess, with the scenarios selected by --name.
 class RailsReporterTest < Minitest::Test
   # An exception whose message raises can't be recorded
@@ -64,4 +73,12 @@ class RailsReporterTest < Minitest::Test
   def test_2_skip_then_error = skip('not ready')
   def test_2_unprintable = raise(UnprintableError)
   def test_3_last = assert(true)
+
+  # Fail one after another in different threads, so some fail while the report is starting
+  8.times do |number|
+    define_method("test_2_together_#{number}") do
+      sleep(number * 0.02)
+      flunk("together #{number}")
+    end
+  end
 end
