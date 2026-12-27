@@ -149,6 +149,34 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute reporter.passed?
   end
 
+  # An interrupt would keep any later reporter from getting the result
+  def test_fail_fast_ends_a_parallel_thread_before_its_next_test
+    reporter = Minitest::HeatReporter.new(@io, fail_fast: true).tap(&:start)
+    thread = Thread.new do
+      Thread.current.abort_on_exception = true
+      reporter.prerecord(self.class, 'test_first')
+      reporter.record(failed_result('test_first'))
+      Thread.current[:recorded] = true
+      reporter.prerecord(self.class, 'test_second')
+      Thread.current[:continued] = true
+    end
+    thread.join
+
+    assert thread[:recorded]
+    refute thread[:continued]
+    refute reporter.passed?
+  end
+
+  # Before 5.26, Minitest only asks this to decide the exit status
+  def test_an_interrupted_run_does_not_pass_once_reported
+    @reporter.start
+    @reporter.prerecord(self.class, 'test_interrupted')
+
+    assert_predicate @reporter, :passed?
+    @reporter.report
+    refute_predicate @reporter, :passed?
+  end
+
   # A test's result always arrives, unless the run was interrupted
   def test_json_fails_when_an_announced_test_has_no_result
     status = json_status do |reporter|
@@ -235,6 +263,12 @@ class Minitest::HeatReporterTest < Minitest::Test
     result = Minitest::Result.from(self.class.new(name))
     result.time = time
     result.source_location = [__FILE__, 1]
+    result
+  end
+
+  def failed_result(name)
+    result = build_result(name, time: 0.0)
+    result.failures << Minitest::Assertion.new('failed')
     result
   end
 

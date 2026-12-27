@@ -21,8 +21,9 @@ module Minitest
       reporter.is_a?(ProgressReporter) || reporter.is_a?(SummaryReporter) || rails_reporter?(reporter)
     end
 
-    # Hook up Reviewer
-    self.reporter.reporters << HeatReporter.new(io, options)
+    heat = HeatReporter.new(io, options)
+    self.reporter.reporters << heat
+    after_run { heat.report_unfinished_run }
   end
 
   # Rails swaps Minitest's progress reporter for its own, which also prints each failure

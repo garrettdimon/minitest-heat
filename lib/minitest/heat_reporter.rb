@@ -40,7 +40,9 @@ module Minitest
       @options = options
       @recording_error = false
       @reported = false
-      @threads_running_tests = Set.new
+      @unfinished = false
+      @test_threads = Heat::TestThreads.new
+      @recording = Mutex.new
 
       @timer =    Heat::Timer.new
       @results =  Heat::Results.new
@@ -54,6 +56,7 @@ module Minitest
 
     # Starts reporting on the run.
     def start
+      @process_id = Process.pid
       @remembered_project_root = Heat.remember_project_root
       timer.start!
 
@@ -68,7 +71,7 @@ module Minitest
     # About to start running a test. With `--verbose`, its name shows right away so it's clear which
     # test is running when one hangs.
     def prerecord(klass, name)
-      @threads_running_tests << Thread.current
+      @test_threads.test_started
       return unless verbose?
 
       @announced = [Heat.utf8(klass.name), Heat.utf8(name)]
@@ -77,15 +80,16 @@ module Minitest
 
     # Records a result, and then stops the run if it failed and Rails' `--fail-fast` is on.
     #
-    # After the run ends, Rails also records the tests that a crashed parallel process never ran.
-    # They have no time. Nothing is left to stop then, and raising would skip the report.
+    # Minitest and Rails stop when a result raises an interrupt. In one of Minitest's parallel threads
+    # it would leave Minitest unable to report, so those end quietly before their next test instead.
     def record(result)
       # Other threads can still be finishing tests when an early stop prints the report
-      return if @reported
+      @recording.synchronize { record_issue(result) unless @reported }
+      @test_threads.test_finished
+      return unless stop_after?(result)
 
-      record_issue(result)
-      @threads_running_tests.delete(Thread.current)
-      stop_run if options[:fail_fast] && result.time && problem?(result)
+      @test_threads.stop
+      raise Interrupt unless @test_threads.parallel?
     end
 
     # Records the data from a result.
@@ -113,21 +117,21 @@ module Minitest
     end
 
     def display_exception_guidance(exception)
-      warn ''
-      warn 'Sorry, but Minitest Heat encountered an exception recording an issue. Disabling Minitest Heat will get you back on track.'
-      warn 'Please use the following exception details to submit an issue at https://github.com/garrettdimon/minitest-heat/issues'
-      warn "#{exception.message}:"
+      print_notice ''
+      print_notice 'Sorry, but Minitest Heat encountered an exception recording an issue. Disabling Minitest Heat will get you back on track.'
+      print_notice 'Please use the following exception details to submit an issue at https://github.com/garrettdimon/minitest-heat/issues'
+      print_notice "#{exception.message}:"
       exception.backtrace.each do |line|
-        warn "  #{line}"
+        print_notice "  #{line}"
       end
-      warn ''
+      print_notice ''
     end
 
     # Outputs the summary of the run.
     def report
       @reported = true
       timer.stop!
-      warn "Nothing ran for filter: #{test_filter}" if empty_filtered_run?
+      print_notice "Nothing ran for filter: #{test_filter}" if empty_filtered_run?
 
       if json_output?
         output_json
@@ -138,21 +142,62 @@ module Minitest
       Heat.project_root = nil if @remembered_project_root
     end
 
+    # Reports on the tests that ran when something ended the run before Minitest asked for the report,
+    # such as a test that calls `exit`, a CI job being stopped, or a crash in a thread running tests.
+    #
+    # A process that a test forked can get here too, but only the one that started the run reports.
+    def report_unfinished_run
+      return if @reported || @process_id != Process.pid
+
+      # No more tests start while this waits
+      @test_threads.stop
+
+      without_interruptions do
+        # Waits for a result that's still being recorded
+        @recording.synchronize do
+          @unfinished = true
+          print_notice "\nThe run ended before every test finished."
+          report
+        end
+      end
+    end
+
     # Whether to output JSON instead of human-readable text
     #
     # @return [Boolean] true if --heat-json flag was passed
     def json_output? = options[:heat_json]
 
     # Did this run pass?
-    def passed? = !@recording_error && !results.problems? && !empty_filtered_run?
+    #
+    # Before 5.26, Minitest relies on this alone to decide whether an interrupted run passed.
+    def passed? = !(@reported && interrupted?) && !@recording_error && !results.problems? && !empty_filtered_run?
 
     private
 
-    # Minitest doesn't record the test it was running when it was interrupted. That can't be part of
-    # `passed?` because Minitest also asks that while a test is running, when someone presses Ctrl-T.
-    #
-    # Each test is announced and recorded in the same thread. Its name can change in between.
-    def interrupted? = @threads_running_tests.any?
+    # When a test in a parallel thread crashes or calls `exit`, Ruby raises the same exception in the
+    # main thread. That could cut off the report, and `exit(0)` would make the run look like it passed.
+    def without_interruptions
+      # Ctrl-C and a CI job's stop signal still get through
+      Thread.handle_interrupt(Exception => :never, SignalException => :immediate) do
+        yield
+      ensure
+        discard_interruptions
+      end
+    end
+
+    # Ruby raises the exceptions it held back one at a time
+    def discard_interruptions
+      Thread.handle_interrupt(Exception => :immediate) { Thread.pass }
+    rescue Exception # rubocop:disable Lint/RescueException
+      retry
+    end
+
+    # Minitest's `-Werror` makes `warn` raise, which would lose the report
+    def print_notice(message) = $stderr.puts(message) # rubocop:disable Style/StderrPuts
+
+    # Minitest doesn't record the test it was running when it was interrupted. Before the report,
+    # `passed?` can't count that, because Minitest also asks it mid-test when someone presses Ctrl-T.
+    def interrupted? = @unfinished || @test_threads.running_a_test?
 
     def verbose? = options[:verbose] && !json_output?
 
@@ -172,16 +217,11 @@ module Minitest
     end
 
     # Doesn't use the issue because the run also has to stop when Heat couldn't record it
-    def problem?(result)
-      !Heat::Issue.reported_failures(result).all?(Minitest::Skip)
-    end
-
-    # Minitest handles an interrupt by reporting on the tests that ran. It can't when the interrupt
-    # comes from a thread running tests in parallel after every test was handed out, so the report
-    # has to wait until Minitest is done.
-    def stop_run
-      Minitest.after_run { report unless @reported }
-      raise Interrupt
+    #
+    # After the run ends, Rails also records the tests that a crashed parallel process never ran.
+    # They have no time. Nothing is left to stop then, and an interrupt would skip the report.
+    def stop_after?(result)
+      options[:fail_fast] && result.time && !Heat::Issue.reported_failures(result).all?(Minitest::Skip)
     end
 
     # The command that runs Rails tests, when they're running. Rails' plugin does the same check
@@ -194,7 +234,7 @@ module Minitest
 
     def test_filter = options[:include] || options[:filter]
 
-    def empty_filtered_run? = test_filter && timer.test_count.zero?
+    def empty_filtered_run? = test_filter && timer.test_count.zero? && !@unfinished
 
     def output_json
       require 'json'
@@ -205,7 +245,7 @@ module Minitest
     def json_results
       {
         version: '1.0',
-        status: passed? && !interrupted? ? 'passed' : 'failed',
+        status: passed? ? 'passed' : 'failed',
         timestamp: Time.now.iso8601,
         seed: options[:seed],
         statistics: results.statistics,

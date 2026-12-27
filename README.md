@@ -106,7 +106,7 @@ A long crash shows up to eight of your lines plus the test's, and says how many 
 After listing individual issues, the heat map shows where problems are concentrated across your codebase:
 
 - **Files sorted by severity**—most problematic files appear first
-- **Line numbers with issue counts**—`42×3` means 3 issues at line 42
+- **Line numbers with issue counts**—`42✕3` means 3 issues at line 42
 - **Quick hot spot identification**—if one file keeps appearing, that's where to focus
 
 The heat map helps you spot patterns. A single file with many issues often points to a deeper problem worth investigating rather than fixing issues one by one.
@@ -180,7 +180,7 @@ bundle exec rake test TESTOPTS="--heat-json"
 
 The JSON output includes:
 - **seed** - the random seed, for repeating the run's order
-- **statistics** - counts by issue type (errors, failures, skipped, slow, etc.)
+- **statistics** - counts by issue type (errors, broken, failures, skipped, slow, etc.)
 - **timing** - total time, tests/second, assertions/second
 - **heat_map** - files with issues, sorted by severity weight
 - **issues** - detailed issue data with locations and messages
