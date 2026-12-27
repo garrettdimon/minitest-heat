@@ -2,73 +2,101 @@
 
 ## Quick Reference
 
-```bash
-# 1. Update version and changelog
-# 2. Commit and push
-git add -A && git commit -m "Release vX.Y.Z" && git push
+For example, to release 2.3.0:
 
-# 3. Tag and push
-git tag vX.Y.Z && git push origin vX.Y.Z
+1. Merge a pull request that sets the version to 2.3.0 and writes its changelog.
+2. Run the final checks on `main`.
+3. The owner says yes to that exact commit.
+4. Tag it `v2.3.0` and push the tag. GitHub takes over from here.
+5. The owner approves the release on GitHub, and the gem goes out.
+6. Install the gem from RubyGems and try it.
 
-# Done - automation handles the rest
-```
+## What GitHub Does
 
-## How It Works
+Pushing a version tag starts the release workflow. Nothing reaches RubyGems until every check
+passes and the owner approves:
 
-Releases are fully automated via GitHub Actions:
-
-1. **Branch protection** requires CI to pass before merging to `main`
-2. When you push a version tag, the release workflow:
-   - Validates the tag points to a commit on `main`
-   - Checks that the tag matches `version.rb` and that `CHANGELOG.md` lists changes for it
-   - Waits for CI to finish on that commit, and stops if it failed. CI only runs on the last
-     commit of each push or merge to `main`, so tag that one
-   - Builds and publishes the gem to RubyGems
-   - Creates a GitHub Release with changelog excerpt
-
-No redundant test runs: the release uses the CI run from when the commit reached `main`.
+1. It checks that the tagged commit is on `main`, that the tag matches `version.rb`, and that
+   `CHANGELOG.md` lists changes for that version.
+2. It waits for the tests on that commit, and stops if they failed. Tests only run on the last
+   commit of each merge, so that's the one to tag.
+3. It pauses until the owner approves.
+4. It publishes the gem to RubyGems.
+5. It creates the GitHub Release from that version's part of the changelog.
 
 ## Release Steps
 
-### 1. Update Version
+### 1. Prepare the Release
 
-Edit `lib/minitest/heat/version.rb`:
+On a new branch, edit `lib/minitest/heat/version.rb`:
 
 ```ruby
 VERSION = 'X.Y.Z'
 ```
 
-### 2. Update CHANGELOG
+Update `Gemfile.lock` to match. Only Heat's own version should change:
 
-Move items from `[Unreleased]` to a new version section:
+```bash
+bundle lock --local
+```
+
+Move the changelog's `[Unreleased]` items to a section for the new version, dated the day you
+publish. Write facts that help someone decide whether to upgrade: what's different when they use Heat,
+and anything they need to change. Group small fixes, and leave out how each bug worked:
 
 ```markdown
 ## [Unreleased]
 
 ## [X.Y.Z] - YYYY-MM-DD
 
+One sentence on what this version changes.
+
 ### Added
-- New feature description
+- What Heat does now.
+
+### Changed
+- What's different, and anything people need to do about it.
 
 ### Fixed
-- Bug fix description
+- What works now.
 ```
 
-### 3. Commit, Tag, Push
+Commit the three files, open a pull request, and merge it once CI passes.
+
+### 2. Check `main`
 
 ```bash
-git add lib/minitest/heat/version.rb CHANGELOG.md
-git commit -m "Release vX.Y.Z"
-git push origin main
-git tag vX.Y.Z
+git switch main && git pull --ff-only
+bundle exec rake release:preflight
+bundle exec rake release:dry_run
+git rev-parse HEAD
+```
+
+The owner approves that exact commit before anything is tagged. If `main` changes afterwards,
+run the checks again and ask again.
+
+### 3. Tag and Push
+
+```bash
+git tag vX.Y.Z COMMIT
 git push origin vX.Y.Z
 ```
 
-### 4. Verify
+### 4. Approve the Release
 
-- Watch the [Actions tab](https://github.com/garrettdimon/minitest-heat/actions) for workflow completion
+Open the release in the [Actions tab](https://github.com/garrettdimon/minitest-heat/actions),
+choose "Review deployments", and approve `rubygems`. Only the owner does this. A coding agent
+never does it for them.
+
+### 5. Verify
+
 - Check [RubyGems](https://rubygems.org/gems/minitest-heat) for the new version
 - Check [GitHub Releases](https://github.com/garrettdimon/minitest-heat/releases) for the release page
+- Install the published gem into an empty folder, and run a small test file with it:
+
+```bash
+gem install minitest-heat -v X.Y.Z --install-dir "$(mktemp -d)"
+```
 
 ## Versioning Policy
 
@@ -89,7 +117,7 @@ Follow [Semantic Versioning](https://semver.org/):
 
 ### Full Preflight Check
 
-Run all checks before pushing:
+Run all checks on `main` before tagging:
 
 ```bash
 bundle exec rake release:preflight
@@ -133,13 +161,15 @@ This builds the gem, displays its contents and size, then cleans up.
 
 1. Go to repository Settings > Environments
 2. Create environment named `rubygems`
-3. (Optional) Add required reviewers for extra safety
+3. Add the owner as a required reviewer, and turn off "Allow administrators to bypass"
+4. Allow deployments only from `main` and version tags (`v*`)
 
 ### Repository Ruleset
 
 1. Go to repository Settings > Rules > Rulesets
 2. Edit the `main` ruleset (or create one targeting the default branch)
-3. Enable "Require status checks to pass" with these checks:
+3. Enable "Require a pull request before merging"
+4. Enable "Require status checks to pass" with these checks:
    - `Security`
    - `Test (Ruby 3.2)`
    - `Test (Ruby 3.3)`
@@ -150,45 +180,36 @@ This builds the gem, displays its contents and size, then cleans up.
 
 ## Troubleshooting
 
-### Release workflow fails with "must point to commit on main"
+When a release fails, first check
+[RubyGems](https://rubygems.org/gems/minitest-heat/versions) for the version. What to do next
+depends on whether people can already install it. Never force-push `main`.
 
-You tagged a commit that isn't on the main branch. Delete the tag and re-tag a commit on main:
+### RubyGems Has the Version
 
-```bash
-git tag -d vX.Y.Z              # Delete local tag
-git push origin :vX.Y.Z        # Delete remote tag
-git checkout main
-git pull
-git tag vX.Y.Z
-git push origin vX.Y.Z
-```
+People may have installed it, so keep the tag. Never move it, delete it or use it again.
 
-### "You do not have permission to push to this gem"
+- **The gem is good, but the GitHub Release is missing:** rerun only the failed "GitHub Release"
+  job. If that can't work, create the release for the existing tag by hand, using that version's
+  part of the changelog.
+- **The gem itself is wrong:** prepare a new patch release.
 
-The RubyGems trusted publisher isn't configured, or the environment name doesn't match. Check the one-time setup steps above.
+### RubyGems Doesn't Have the Version
 
-### Forgot to update CHANGELOG
-
-Delete the tag, update CHANGELOG, amend the commit, re-tag:
+Nothing was published, so you can delete the tag and use it again:
 
 ```bash
 git tag -d vX.Y.Z
 git push origin :vX.Y.Z
-# Update CHANGELOG.md
-git add CHANGELOG.md
-git commit --amend --no-edit
-git push --force-with-lease origin main
-git tag vX.Y.Z
-git push origin vX.Y.Z
 ```
 
-## Manual Release (Fallback)
+- **"Release tags must point to a commit on the main branch":** tag the last commit of a merge to
+  `main`.
+- **"CI never ran on main" or "CI didn't pass":** tag the last commit of a merge to `main`. If CI
+  failed for a reason unrelated to the code, rerun CI and then the release, and keep the tag.
+- **The version or changelog doesn't match the tag:** fix it in a new pull request, then start
+  again from step 2.
+- **"You do not have permission to push to this gem":** the RubyGems trusted publisher isn't
+  configured, or the environment's name doesn't match. Check the one-time setup above, then rerun
+  the failed job. The tag can stay.
 
-If automation fails and you need to publish manually, first make sure CI passed on the commit,
-because this doesn't check:
-
-```bash
-bundle exec rake release
-```
-
-This builds the gem and pushes to RubyGems using your local credentials.
+Don't publish from your own computer. That skips the CI check and the approval.
