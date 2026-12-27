@@ -15,7 +15,7 @@ class Minitest::HeatUnfinishedRunTest < Minitest::Test
     _, stderr = capture_io { 2.times { @reporter.report_unfinished_run } }
 
     assert_equal 'failed', report.fetch('status')
-    assert_equal "The run ended before every test finished.\n", stderr
+    assert_equal "\nThe run ended before every test finished.\n", stderr
   end
 
   def test_an_unfinished_run_includes_a_result_still_being_recorded

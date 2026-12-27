@@ -156,7 +156,7 @@ module Minitest
         # Waits for a result that's still being recorded
         @recording.synchronize do
           @unfinished = true
-          print_notice 'The run ended before every test finished.'
+          print_notice "\nThe run ended before every test finished."
           report
         end
       end
