@@ -41,17 +41,24 @@ bundle lock --local
 ```
 
 Move the changelog's `[Unreleased]` items to a section for the new version, dated the day you
-publish. Write it for the people who use Heat: say how
-upgrading makes their work easier and what they need to change, not how each bug worked:
+publish. Write facts that help someone decide whether to upgrade: what's different when they use Heat,
+and anything they need to change. Group small fixes, and leave out how each bug worked:
 
 ```markdown
 ## [Unreleased]
 
 ## [X.Y.Z] - YYYY-MM-DD
 
-- **What gets better.** How it helps the people who use Heat.
+One sentence on what this version changes.
 
-**Upgrading:** anything they need to change.
+### Added
+- What Heat does now.
+
+### Changed
+- What's different, and anything people need to do about it.
+
+### Fixed
+- What works now.
 ```
 
 Commit the three files, open a pull request, and merge it once CI passes.

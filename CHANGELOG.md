@@ -2,23 +2,37 @@
 
 ## [2.3.0] - 2026-12-26
 
-Spend less time reading test output and more time fixing the problem.
+Crash output now starts with your code instead of the full backtrace, and failures are reported more completely in Rails, spec files and runs that end early.
 
-- **Find the cause faster.** When a test crashes, your code comes first and `◂` marks the line to look at. You no longer dig through a page of gem code.
-- **Fix the worst files first.** The heat map leads with the files that are really failing, not the ones with skipped or slow tests.
-- **Know whether to fix the app or the test.** Heat is better at telling the two apart.
-- **See everything that went wrong.** When a test fails in more than one way, you see each failure.
-- **Rerun failures easily.** Rails runs give you the command for each failed test, and every run shows its seed so you can repeat the same order.
-- **Trust it in more places.** Rails, spec files, interrupted runs and other Minitest plugins all work more reliably.
+### Added
+- Each run prints its seed, such as `--seed=12345`, and JSON includes it as `seed`.
+- In Rails, each error, failure and skip shows the command to rerun it, such as `bin/rails test test/models/order_test.rb:12`.
+- `--verbose` prints each test's name and time, and whole exception messages.
+- JSON issues list a test's other failures in `additional_failures`.
 
-```text
-JSON::ParserError: unexpected character: 'oops}' at line 1 column 11
-  json: common.rb:302 in JSON::Ext::Parser.parse
-  app/order.rb:5 in Order.import ➜ `new(JSON.parse(text))` ◂
-  app/checkout.rb:3 in Checkout.start ➜ `Order.import(text).total`
-```
+### Changed
+- A crash lists your lines first, with `◂` on the one nearest the crash. Gems between them share one line. `--verbose`, or `--backtrace` in Rails, shows every line.
 
-**Upgrading:** most projects don't need to change anything. If you have a script that reads the JSON, count `broken` as well as `errors`.
+  ```text
+  JSON::ParserError: unexpected character: 'oops}' at line 1 column 11
+    json: common.rb:302 in JSON::Ext::Parser.parse
+    app/order.rb:5 in Order.import ➜ `new(JSON.parse(text))` ◂
+    app/checkout.rb:3 in Checkout.start ➜ `Order.import(text).total`
+  ```
+
+- The heat map in text output ranks files by errors and failures. Skipped and slow tests count only when nothing failed.
+- A crash in a spec file's own code, or in a Ruby method called directly from a test, counts as `broken` instead of `errors`. Scripts that read the JSON should count both.
+- On Minitest 6, Rails failures print once, in the report at the end, instead of also printing as they happen.
+
+### Fixed
+- A test that fails more than once, such as in an assertion and then in `teardown`, shows every failure.
+- `--fail-fast` works in Rails, and its report includes the failure that stopped the run.
+- When a run ends early, such as when a test calls `exit` or CI stops the job, Heat reports the tests that ran.
+- JSON says `failed` for an interrupted run instead of `passed`.
+- Failures show the right file and line after a test changes folders, and in `*_spec.rb` files.
+
+### Removed
+- `Backtrace::LineCount`, and `backtrace=`, `backtrace_locations`, `line_count` and `locations=` on `Output::Backtrace`. This only affects code that calls Heat's classes directly.
 
 ## [2.2.1] - 2026-09-24
 
