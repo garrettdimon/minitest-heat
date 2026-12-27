@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'fileutils'
 require 'json'
 require 'open3'
 require 'rbconfig'
@@ -37,6 +38,23 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
       def teardown
         raise 'teardown naïve' if name == 'test_failure_then_teardown_error'
       end
+    end
+  RUBY
+
+  # Each helper fails for the test that calls it: from an installed gem, a gem from git, and the project.
+  # RubyGems reads its folders from the environment, where this locale makes them binary.
+  GEMS_TEST = <<~RUBY
+    require 'minitest/autorun'
+    Minitest.load :heat if Minitest::VERSION.to_i >= 6
+    Gem.paths = { 'GEM_PATH' => [File.expand_path('.bundle'), *Gem.path].join(File::PATH_SEPARATOR).b }
+    require_relative '.bundle/gems/installed-1.0/lib/installed'
+    require_relative '.bundle/bundler/gems/fetched-1.0/lib/fetched'
+    require_relative 'gems/ours/lib/ours'
+
+    class GemFoldersTest < Minitest::Test
+      def test_installed = Installed.check(self)
+      def test_fetched = Fetched.call
+      def test_ours = Ours.call
     end
   RUBY
 
@@ -91,6 +109,22 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
     assert_equal [*['encoding_scenario_test.rb'] * 3, 'thing.rb'], files.sort, stdout
   end
 
+  def test_only_gems_installed_in_the_project_are_left_out_of_locations
+    files = {
+      '.bundle/gems/installed-1.0/lib/installed.rb' => "module Installed\n  def self.check(test) = test.assert(false)\nend\n",
+      '.bundle/bundler/gems/fetched-1.0/lib/fetched.rb' => "module Fetched\n  def self.call = raise('fetched')\nend\n",
+      'gems/ours/lib/ours.rb' => "module Ours\n  def self.call = raise('ours')\nend\n",
+      'gem_folders_test.rb' => GEMS_TEST
+    }
+    stdout, stderr, = run_project(files, 'gem_folders_test.rb', '--heat-json')
+    result = JSON.parse(stdout)
+    locations = result.fetch('issues').to_h { |issue| [issue.fetch('test_name'), issue.fetch('failure_location').fetch('file')] }
+
+    expected = { 'test_installed' => 'gem_folders_test.rb', 'test_fetched' => 'gem_folders_test.rb', 'test_ours' => 'gems/ours/lib/ours.rb' }
+    assert_equal expected, locations, stderr
+    assert_equal expected.values.uniq.sort, result.fetch('heat_map').map { |hit| hit.fetch('file') }.sort
+  end
+
   def test_text_output_displays_every_issue
     stdout, stderr, status = run_suite
 
@@ -113,7 +147,10 @@ class Minitest::HeatNonUtf8LocaleTest < Minitest::Test
     Dir.mktmpdir do |tmp|
       project = File.join(tmp, 'café')
       Dir.mkdir(project)
-      files.each { |name, text| File.write(File.join(project, name), text) }
+      files.each do |name, text|
+        FileUtils.mkdir_p(File.dirname(File.join(project, name)))
+        File.write(File.join(project, name), text)
+      end
 
       stdout, stderr, status = Open3.capture3(
         { 'LC_ALL' => 'C', 'LANG' => 'C', 'MT_NO_PLUGINS' => nil },
