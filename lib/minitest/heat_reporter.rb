@@ -148,15 +148,14 @@ module Minitest
     def report_unfinished_run
       return if @reported || @process_id != Process.pid
 
-      # Before waiting, so a crash in another thread can't interrupt the wait
-      @test_threads.stop
-
-      # Waits for a result that's still being recorded
-      synchronize do
-        @test_threads.kill
-        @unfinished = true
-        print_notice 'The run ended before every test finished.'
-        report
+      without_interruptions do
+        # Waits for a result that's still being recorded
+        synchronize do
+          @test_threads.kill
+          @unfinished = true
+          print_notice 'The run ended before every test finished.'
+          report
+        end
       end
     end
 
@@ -169,6 +168,24 @@ module Minitest
     def passed? = !@recording_error && !results.problems? && !empty_filtered_run?
 
     private
+
+    # When a test in a parallel thread crashes or calls `exit`, Ruby raises the same exception in the
+    # main thread. That could cut off the report, and `exit(0)` would make the run look like it passed.
+    def without_interruptions
+      # Ctrl-C and a CI job's stop signal still get through
+      Thread.handle_interrupt(Exception => :never, SignalException => :immediate) do
+        yield
+      ensure
+        discard_interruptions
+      end
+    end
+
+    # Ruby raises the exceptions it held back one at a time
+    def discard_interruptions
+      Thread.handle_interrupt(Exception => :immediate) { Thread.pass }
+    rescue Exception # rubocop:disable Lint/RescueException
+      retry
+    end
 
     # Minitest's `-Werror` makes `warn` raise, which would lose the report
     def print_notice(message) = $stderr.puts(message) # rubocop:disable Style/StderrPuts

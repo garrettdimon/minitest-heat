@@ -180,23 +180,21 @@ class Minitest::HeatReporterTest < Minitest::Test
     assert_equal 1, JSON.parse(@io.string).fetch('statistics').fetch('failures')
   end
 
-  def test_an_unfinished_run_is_reported_when_a_thread_crashes_during_the_wait
+  def test_other_threads_cannot_interrupt_the_report_of_an_unfinished_run
     reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
-    started = Queue.new
-    crashing = Thread.new do
-      Thread.current.abort_on_exception = true
-      Thread.current.report_on_exception = false
-      reporter.prerecord(self.class, 'test_crashes')
-      started << true
-      sleep 0.02
-      raise 'thread crashed'
-    end
-    started.pop
     recording_slowly(reporter)
+    ending = [-> { exit(0) }, -> { raise 'thread crashed' }].map do |action|
+      Thread.new do
+        Thread.current.abort_on_exception = true
+        Thread.current.report_on_exception = false
+        sleep 0.02
+        action.call
+      end
+    end
     capture_io { reporter.report_unfinished_run }
 
     assert_equal 'failed', JSON.parse(@io.string).fetch('status')
-    assert_raises(RuntimeError) { crashing.join }
+    assert(ending.none?(&:alive?))
   end
 
   # As Minitest's `-Werror` option does

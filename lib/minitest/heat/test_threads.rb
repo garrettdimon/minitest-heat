@@ -4,8 +4,7 @@ module Minitest
   module Heat
     # Knows which threads are running tests, and ends Minitest's parallel ones when the run stops.
     #
-    # Minitest's parallel threads take tests from a queue until it's empty, and an exception in one
-    #   also interrupts the main thread, where it could cut off the report.
+    # Left alone, they take tests from a queue until it's empty.
     class TestThreads
       def initialize
         @running_a_test = Set.new
@@ -17,8 +16,8 @@ module Minitest
       #   stopping. Minitest runs every other test before the parallel ones, so none of those are left.
       def test_started
         current = Thread.current
-        # Minitest sets this only on its parallel threads
-        @parallel << current if current.abort_on_exception
+        # Minitest sets this on its parallel threads
+        @parallel << current if current.abort_on_exception && current != Thread.main
         end_if_stopping(current)
         @running_a_test << current
       end
@@ -35,11 +34,9 @@ module Minitest
       # @return [Boolean] true if a test started and hasn't finished
       def running_a_test? = @running_a_test.any?
 
-      # Lets each parallel thread finish its current test, and then ends it. From here on, an
-      #   exception in one no longer reaches the main thread.
+      # Lets each parallel thread finish its current test, and then ends it
       def stop
         @stopping = true
-        @parallel.to_a.each { |thread| thread.abort_on_exception = false }
       end
 
       # Ends each parallel thread right away, partway through its test
