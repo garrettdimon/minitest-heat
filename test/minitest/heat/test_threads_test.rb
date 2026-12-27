@@ -68,43 +68,38 @@ class Minitest::Heat::TestThreadsTest < Minitest::Test
     assert thread[:continued]
   end
 
-  # Takes the same arguments as Rails' executor
-  class RailsExecutor
-    attr_reader :size, :parallelize_with, :threshold
-
-    def initialize(size:, with:, threshold:)
-      @size = size
-      @parallelize_with = with
-      @threshold = threshold
-    end
-  end
-
-  def test_replaces_the_executor_after_ending_threads
-    executors = [Minitest::Parallel::Executor.new(3), RailsExecutor.new(size: 3, with: :threads, threshold: 5)]
+  def test_clears_tests_that_never_ran_after_ending_threads
     in_thread_during_a_test(parallel: true) { @test_threads.stop }
 
-    executors.each do |executor|
-      replacement = executor_after_replacing(executor)
-
-      refute_same executor, replacement
-      assert_equal 3, replacement.size
-    end
+    assert_empty(queue_after_clearing { |executor| executor })
+    assert_empty(queue_after_clearing { |executor| RailsExecutor.new(executor) })
   end
 
-  def test_keeps_the_executor_when_no_thread_ended
-    executor = Minitest::Parallel::Executor.new(3)
+  def test_keeps_the_queue_when_no_thread_ended
     in_thread_during_a_test(parallel: true) { @test_threads.running_a_test? }
 
-    assert_same executor, executor_after_replacing(executor)
+    refute_empty(queue_after_clearing { |executor| executor })
+  end
+
+  # Rails keeps Minitest's executor in a private method
+  class RailsExecutor
+    def initialize(executor) = @executor = executor
+
+    private
+
+    def parallel_executor = @executor
   end
 
   private
 
-  def executor_after_replacing(executor)
+  # The queue of an executor that had a test left. The block returns what Minitest uses as its executor.
+  def queue_after_clearing
     original = Minitest.parallel_executor
-    Minitest.parallel_executor = executor
-    @test_threads.replace_executor
-    Minitest.parallel_executor
+    executor = Minitest::Parallel::Executor.new(2)
+    executor << :test
+    Minitest.parallel_executor = yield(executor)
+    @test_threads.clear_queue
+    executor.instance_variable_get(:@queue)
   ensure
     Minitest.parallel_executor = original
   end

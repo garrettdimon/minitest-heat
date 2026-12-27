@@ -46,16 +46,15 @@ module Minitest
       end
 
       # Tests that never ran stay queued when threads end early. If this process ran tests again, its
-      #   threads would end without running any, and the run would pass. A new executor starts empty.
-      def replace_executor
+      #   threads would end without running any, and the run would pass.
+      def clear_queue
         return unless @stopping && @parallel.any?
 
         executor = Minitest.parallel_executor
-        if executor.respond_to?(:parallelize_with) # Rails
-          Minitest.parallel_executor = executor.class.new(size: executor.size, with: executor.parallelize_with, threshold: executor.threshold)
-        elsif executor.instance_of?(Minitest::Parallel::Executor)
-          Minitest.parallel_executor = executor.class.new(executor.size)
-        end
+        # Rails wraps Minitest's executor in its own
+        executor = executor.send(:parallel_executor) if executor.respond_to?(:parallel_executor, true)
+        # Minitest has no public way to do this
+        executor.instance_variable_get(:@queue)&.clear
       end
 
       private
