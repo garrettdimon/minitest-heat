@@ -4,10 +4,9 @@ module Minitest
   module Heat
     # Knows which threads are running tests, and ends Minitest's parallel ones when the run stops.
     #
-    # An exception in one of Minitest's parallel threads also interrupts the main thread, where a
-    #   second one would cut off the report. So once the run is stopping, only the thread that's
-    #   stopping it can do that, and the others end after their current test. Tests running in
-    #   parallel processes don't have this problem.
+    # Minitest's parallel threads take tests from a queue until it's empty, and an exception in one
+    #   also interrupts the main thread. So to stop the run, each one ends after its current test,
+    #   and an exception in it no longer reaches the main thread, where it could cut off the report.
     class TestThreads
       def initialize
         @running_a_test = Set.new
@@ -15,16 +14,19 @@ module Minitest
         @stopping = false
       end
 
-      # The current thread is about to run a test. It ends here instead if the run is stopping.
+      # The current thread is about to run a test. When the run is stopping, a parallel thread ends here
+      #   instead, and the main thread interrupts the run.
       def test_started
         current = Thread.current
         # Minitest sets this only on its parallel threads
         @parallel << current if current.abort_on_exception
         end_if_stopping(current)
+        raise Interrupt if @stopping && current == Thread.main
+
         @running_a_test << current
       end
 
-      # The current thread finished its test. It ends here if the run is stopping.
+      # The current thread finished its test. A parallel thread ends here when the run is stopping.
       def test_finished
         current = Thread.current
         @running_a_test.delete(current)
@@ -36,11 +38,10 @@ module Minitest
       # @return [Boolean] true if a test started and hasn't finished
       def running_a_test? = @running_a_test.any?
 
-      # Lets every parallel thread except the current one finish its test and then ends it
-      def stop_others
+      # Ends each parallel thread after its current test
+      def stop
         @stopping = true
-        others = @parallel.to_a - [Thread.current]
-        others.each { |thread| thread.abort_on_exception = false }
+        @parallel.to_a.each { |thread| thread.abort_on_exception = false }
       end
 
       private

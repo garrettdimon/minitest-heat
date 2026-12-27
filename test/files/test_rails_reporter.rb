@@ -56,8 +56,11 @@ class RailsReporterTest < Minitest::Test
 
   # Stands in for a database connection problem that ends a thread, not just its test
   def run
-    crash = ENV.fetch('HEAT_TEST_CRASHES', nil) && name.match?(/together_[1-7]/)
-    crash ? (sleep(0.1) && super && raise('thread crashed')) : super
+    return super unless ENV['HEAT_TEST_CRASHES'] && name.match?(/together_[1-7]/)
+
+    sleep 0.1
+    super
+    raise 'thread crashed'
   end
 
   # Gives Minitest time to hand out every test and wait for the threads

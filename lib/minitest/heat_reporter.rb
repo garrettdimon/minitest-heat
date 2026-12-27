@@ -79,15 +79,16 @@ module Minitest
 
     # Records a result, and then stops the run if it failed and Rails' `--fail-fast` is on.
     #
-    # After the run ends, Rails also records the tests that a crashed parallel process never ran.
-    # They have no time. Nothing is left to stop then, and raising would skip the report.
+    # Minitest and Rails stop when a result raises an interrupt. In one of Minitest's parallel threads
+    # it would leave Minitest unable to report, so those end quietly after their test instead.
     def record(result)
       # Other threads can still be finishing tests when an early stop prints the report
       record_issue(result) unless @reported
+      stop = stop_after?(result)
+      @test_threads.stop if stop
       @test_threads.test_finished
-      return if @reported
 
-      stop_run if options[:fail_fast] && result.time && problem?(result)
+      raise Interrupt if stop
     end
 
     # Records the data from a result.
@@ -149,7 +150,7 @@ module Minitest
 
       warn 'The run ended before every test finished.'
       @unfinished = true
-      @test_threads.stop_others
+      @test_threads.stop
       report
     end
 
@@ -185,15 +186,11 @@ module Minitest
     end
 
     # Doesn't use the issue because the run also has to stop when Heat couldn't record it
-    def problem?(result)
-      !Heat::Issue.reported_failures(result).all?(Minitest::Skip)
-    end
-
-    # Minitest handles an interrupt by reporting on the tests that ran. When the interrupt comes from
-    # a thread running tests in parallel, Minitest may not be able to, and `report_unfinished_run` does.
-    def stop_run
-      @test_threads.stop_others
-      raise Interrupt
+    #
+    # After the run ends, Rails also records the tests that a crashed parallel process never ran.
+    # They have no time. Nothing is left to stop then, and an interrupt would skip the report.
+    def stop_after?(result)
+      options[:fail_fast] && result.time && !Heat::Issue.reported_failures(result).all?(Minitest::Skip)
     end
 
     # The command that runs Rails tests, when they're running. Rails' plugin does the same check

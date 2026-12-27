@@ -149,24 +149,18 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute reporter.passed?
   end
 
-  # A test's result always arrives, unless the run was interrupted
-  def test_fail_fast_keeps_other_threads_from_interrupting_the_report
+  def test_fail_fast_stops_the_main_thread_after_a_parallel_thread_fails
     reporter = Minitest::HeatReporter.new(@io, fail_fast: true).tap(&:start)
-    announced = Queue.new
     thread = Thread.new do
       Thread.current.abort_on_exception = true
-      reporter.prerecord(self.class, 'test_other')
-      announced << true
-      sleep
+      reporter.prerecord(self.class, 'test_in_a_thread')
+      reporter.record(failed_result('test_in_a_thread'))
+      Thread.current[:continued] = true
     end
-    announced.pop
-    failed = build_result('test_failed', time: 0.0)
-    failed.failures << Minitest::Assertion.new('failed')
+    thread.join
 
-    assert_raises(Interrupt) { reporter.record(failed) }
-    refute thread.abort_on_exception
-  ensure
-    thread&.kill
+    refute thread[:continued]
+    assert_raises(Interrupt) { reporter.prerecord(self.class, 'test_in_the_main_thread') }
   end
 
   def test_an_unfinished_run_is_reported_once_as_failed
@@ -183,6 +177,7 @@ class Minitest::HeatReporterTest < Minitest::Test
     assert_empty @io.string
   end
 
+  # A test's result always arrives, unless the run was interrupted
   def test_json_fails_when_an_announced_test_has_no_result
     status = json_status do |reporter|
       run_test(reporter, 'test_first')
@@ -268,6 +263,12 @@ class Minitest::HeatReporterTest < Minitest::Test
     result = Minitest::Result.from(self.class.new(name))
     result.time = time
     result.source_location = [__FILE__, 1]
+    result
+  end
+
+  def failed_result(name)
+    result = build_result(name, time: 0.0)
+    result.failures << Minitest::Assertion.new('failed')
     result
   end
 

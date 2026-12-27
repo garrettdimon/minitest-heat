@@ -62,9 +62,10 @@ class Minitest::HeatRailsTest < Minitest::Test
 
   def test_fail_fast_reports_when_several_threads_fail_together
     threads = { 'HEAT_TEST_THREADS' => '1', 'MT_CPU' => '10' }
-    stdout, _, status = run_fixture('together_\d', '--fail-fast', '--heat-json', env: threads)
+    stdout, stderr, status = run_fixture('together_\d', '--fail-fast', '--heat-json', env: threads)
 
     assert_equal 1, status.exitstatus
+    refute_includes stderr, 'Interrupt'
     assert_operator JSON.parse(stdout).fetch('statistics').fetch('failures'), :>=, 1
   end
 
