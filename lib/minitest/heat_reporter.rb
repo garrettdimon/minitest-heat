@@ -116,14 +116,14 @@ module Minitest
     end
 
     def display_exception_guidance(exception)
-      warn ''
-      warn 'Sorry, but Minitest Heat encountered an exception recording an issue. Disabling Minitest Heat will get you back on track.'
-      warn 'Please use the following exception details to submit an issue at https://github.com/garrettdimon/minitest-heat/issues'
-      warn "#{exception.message}:"
+      print_notice ''
+      print_notice 'Sorry, but Minitest Heat encountered an exception recording an issue. Disabling Minitest Heat will get you back on track.'
+      print_notice 'Please use the following exception details to submit an issue at https://github.com/garrettdimon/minitest-heat/issues'
+      print_notice "#{exception.message}:"
       exception.backtrace.each do |line|
-        warn "  #{line}"
+        print_notice "  #{line}"
       end
-      warn ''
+      print_notice ''
     end
 
     # Outputs the summary of the run.
@@ -147,6 +147,9 @@ module Minitest
     # A process that a test forked can get here too, but only the one that started the run reports.
     def report_unfinished_run
       return if @reported || @process_id != Process.pid
+
+      # No more tests start while this waits
+      @test_threads.stop
 
       without_interruptions do
         # Waits for a result that's still being recorded

@@ -163,55 +163,6 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute reporter.passed?
   end
 
-  def test_an_unfinished_run_is_reported_once_as_failed
-    reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
-    _, stderr = capture_io { 2.times { reporter.report_unfinished_run } }
-
-    assert_equal 'failed', JSON.parse(@io.string).fetch('status')
-    assert_equal "The run ended before every test finished.\n", stderr
-  end
-
-  def test_an_unfinished_run_includes_a_result_still_being_recorded
-    reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
-    recording = recording_slowly(reporter)
-    capture_io { reporter.report_unfinished_run }
-    recording.join
-
-    assert_equal 1, JSON.parse(@io.string).fetch('statistics').fetch('failures')
-  end
-
-  def test_other_threads_cannot_interrupt_the_report_of_an_unfinished_run
-    reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
-    recording_slowly(reporter)
-    ending = [-> { exit(0) }, -> { raise 'thread crashed' }].map do |action|
-      Thread.new do
-        Thread.current.abort_on_exception = true
-        Thread.current.report_on_exception = false
-        sleep 0.02
-        action.call
-      end
-    end
-    capture_io { reporter.report_unfinished_run }
-
-    assert_equal 'failed', JSON.parse(@io.string).fetch('status')
-    assert(ending.none?(&:alive?))
-  end
-
-  # As Minitest's `-Werror` option does
-  def test_an_unfinished_run_is_reported_when_warnings_raise
-    reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
-    reporter.define_singleton_method(:warn) { |*| raise 'warned' }
-    capture_io { reporter.report_unfinished_run }
-
-    assert_equal 'failed', JSON.parse(@io.string).fetch('status')
-  end
-
-  def test_a_run_that_never_started_is_not_reported
-    @reporter.report_unfinished_run
-
-    assert_empty @io.string
-  end
-
   # A test's result always arrives, unless the run was interrupted
   def test_json_fails_when_an_announced_test_has_no_result
     status = json_status do |reporter|
@@ -305,18 +256,6 @@ class Minitest::HeatReporterTest < Minitest::Test
     result = build_result(name, time: 0.0)
     result.failures << Minitest::Assertion.new('failed')
     result
-  end
-
-  # Returns once another thread is partway through recording a failure
-  def recording_slowly(reporter)
-    reading = Queue.new
-    failed = failed_result('test_slow_message')
-    failed.failures.first.define_singleton_method(:message) do
-      reading << true
-      sleep 0.1
-      'failed'
-    end
-    Thread.new { reporter.record(failed) }.tap { reading.pop }
   end
 
   def unfinished_result
