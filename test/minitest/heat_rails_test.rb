@@ -68,6 +68,32 @@ class Minitest::HeatRailsTest < Minitest::Test
     assert_operator JSON.parse(stdout).fetch('statistics').fetch('failures'), :>=, 1
   end
 
+  def test_reports_what_ran_when_a_test_ends_the_run
+    %w[exit terminated].each do |scenario|
+      stdout, _, status = run_fixture(scenario, '--heat-json')
+      result = JSON.parse(stdout)
+
+      assert_equal 1, status.exitstatus
+      assert_equal 'failed', result.fetch('status')
+      assert_equal 1, result.fetch('statistics').fetch('total')
+    end
+  end
+
+  def test_only_test_ending_the_run_is_not_called_an_empty_filter
+    _, stderr, status = run_child(FIXTURE, '--name', 'test_2_exit')
+
+    assert_equal 1, status.exitstatus
+    refute_includes stderr, 'Nothing ran'
+  end
+
+  def test_reports_when_threads_running_tests_crash
+    threads = { 'HEAT_TEST_THREADS' => '1', 'HEAT_TEST_CRASHES' => '1', 'MT_CPU' => '10' }
+    stdout, _, status = run_fixture('together_\d', '--heat-json', env: threads)
+
+    assert_equal 1, status.exitstatus
+    assert_operator JSON.parse(stdout).fetch('statistics').fetch('failures'), :>=, 1
+  end
+
   def test_json_is_the_only_output_with_every_option
     stdout, _, status = run_fixture('failure', '--heat-json', '--verbose', '--fail-fast', '--seed=12345')
     result = JSON.parse(stdout)

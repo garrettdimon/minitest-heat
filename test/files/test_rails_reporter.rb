@@ -54,6 +54,12 @@ class RailsReporterTest < Minitest::Test
   def self.run_order = :sorted
   def self.test_order = run_order
 
+  # Stands in for a database connection problem that ends a thread, not just its test
+  def run
+    crash = ENV.fetch('HEAT_TEST_CRASHES', nil) && name.match?(/together_[1-7]/)
+    crash ? (sleep(0.1) && super && raise('thread crashed')) : super
+  end
+
   # Gives Minitest time to hand out every test and wait for the threads
   def setup
     sleep 0.05 if ENV['HEAT_TEST_THREADS']
@@ -72,6 +78,8 @@ class RailsReporterTest < Minitest::Test
   def test_2_skip_then_assertion = skip('not ready')
   def test_2_skip_then_error = skip('not ready')
   def test_2_unprintable = raise(UnprintableError)
+  def test_2_exit = exit(0)
+  def test_2_terminated = Process.kill('TERM', Process.pid) && sleep(5)
   def test_3_last = assert(true)
 
   # Fail one after another in different threads, so some fail while the report is starting
