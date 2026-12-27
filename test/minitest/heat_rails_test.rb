@@ -80,6 +80,14 @@ class Minitest::HeatRailsTest < Minitest::Test
     end
   end
 
+  def test_fails_when_several_threads_end_the_run
+    threads = { 'HEAT_TEST_THREADS' => '1', 'MT_CPU' => '10' }
+    stdout, _, status = run_fixture('exits_\d', '--heat-json', env: threads)
+
+    assert_equal 1, status.exitstatus
+    assert_equal 'failed', JSON.parse(stdout).fetch('status')
+  end
+
   def test_only_the_process_that_started_the_run_reports
     stdout, = run_fixture('fork', '--heat-json')
 

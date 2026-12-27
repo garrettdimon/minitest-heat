@@ -171,6 +171,32 @@ class Minitest::HeatReporterTest < Minitest::Test
     assert_equal "The run ended before every test finished.\n", stderr
   end
 
+  def test_an_unfinished_run_includes_a_result_still_being_recorded
+    reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
+    reading = Queue.new
+    failed = failed_result('test_slow_message')
+    failed.failures.first.define_singleton_method(:message) do
+      reading << true
+      sleep 0.05
+      'failed'
+    end
+    recording = Thread.new { reporter.record(failed) }
+    reading.pop
+    capture_io { reporter.report_unfinished_run }
+    recording.join
+
+    assert_equal 1, JSON.parse(@io.string).fetch('statistics').fetch('failures')
+  end
+
+  # As Minitest's `-Werror` option does
+  def test_an_unfinished_run_is_reported_when_warnings_raise
+    reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
+    reporter.define_singleton_method(:warn) { |*| raise 'warned' }
+    capture_io { reporter.report_unfinished_run }
+
+    assert_equal 'failed', JSON.parse(@io.string).fetch('status')
+  end
+
   def test_a_run_that_never_started_is_not_reported
     @reporter.report_unfinished_run
 

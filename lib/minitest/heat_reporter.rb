@@ -83,7 +83,7 @@ module Minitest
     # it would leave Minitest unable to report, so those end quietly after their test instead.
     def record(result)
       # Other threads can still be finishing tests when an early stop prints the report
-      record_issue(result) unless @reported
+      synchronize { record_issue(result) unless @reported }
       stop = stop_after?(result)
       @test_threads.stop if stop
       @test_threads.test_finished
@@ -130,7 +130,7 @@ module Minitest
     def report
       @reported = true
       timer.stop!
-      warn "Nothing ran for filter: #{test_filter}" if empty_filtered_run?
+      print_notice "Nothing ran for filter: #{test_filter}" if empty_filtered_run?
 
       if json_output?
         output_json
@@ -148,10 +148,13 @@ module Minitest
     def report_unfinished_run
       return if @reported || @process_id != Process.pid
 
-      warn 'The run ended before every test finished.'
-      @unfinished = true
-      @test_threads.stop
-      report
+      # Waits for a result that's still being recorded
+      synchronize do
+        @test_threads.kill
+        @unfinished = true
+        print_notice 'The run ended before every test finished.'
+        report
+      end
     end
 
     # Whether to output JSON instead of human-readable text
@@ -163,6 +166,9 @@ module Minitest
     def passed? = !@recording_error && !results.problems? && !empty_filtered_run?
 
     private
+
+    # Minitest's `-Werror` makes `warn` raise, which would lose the report
+    def print_notice(message) = $stderr.puts(message) # rubocop:disable Style/StderrPuts
 
     # Minitest doesn't record the test it was running when it was interrupted. That can't be part of
     # `passed?` because Minitest also asks that while a test is running, when someone presses Ctrl-T.

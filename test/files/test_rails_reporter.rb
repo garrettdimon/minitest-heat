@@ -86,6 +86,14 @@ class RailsReporterTest < Minitest::Test
   def test_2_terminated = Process.kill('TERM', Process.pid) && sleep(5)
   def test_3_last = assert(true)
 
+  # End the run one after another in different threads, so some do while the report is starting
+  4.times do |number|
+    define_method("test_2_exits_#{number}") do
+      sleep(number * 0.04)
+      exit(0)
+    end
+  end
+
   # Fail one after another in different threads, so some fail while the report is starting
   8.times do |number|
     define_method("test_2_together_#{number}") do
