@@ -14,15 +14,13 @@ module Minitest
         @stopping = false
       end
 
-      # The current thread is about to run a test. When the run is stopping, a parallel thread ends here
-      #   instead, and the main thread interrupts the run.
+      # The current thread is about to run a test. A parallel thread ends here instead when the run is
+      #   stopping. Minitest runs every other test before the parallel ones, so none of those are left.
       def test_started
         current = Thread.current
         # Minitest sets this only on its parallel threads
         @parallel << current if current.abort_on_exception
         end_if_stopping(current)
-        raise Interrupt if @stopping && current == Thread.main
-
         @running_a_test << current
       end
 

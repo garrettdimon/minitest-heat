@@ -149,7 +149,7 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute reporter.passed?
   end
 
-  def test_fail_fast_stops_the_main_thread_after_a_parallel_thread_fails
+  def test_fail_fast_ends_a_parallel_thread_without_interrupting
     reporter = Minitest::HeatReporter.new(@io, fail_fast: true).tap(&:start)
     thread = Thread.new do
       Thread.current.abort_on_exception = true
@@ -160,7 +160,7 @@ class Minitest::HeatReporterTest < Minitest::Test
     thread.join
 
     refute thread[:continued]
-    assert_raises(Interrupt) { reporter.prerecord(self.class, 'test_in_the_main_thread') }
+    refute reporter.passed?
   end
 
   def test_an_unfinished_run_is_reported_once_as_failed
