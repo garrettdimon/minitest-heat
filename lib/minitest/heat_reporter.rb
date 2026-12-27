@@ -42,6 +42,7 @@ module Minitest
       @reported = false
       @unfinished = false
       @test_threads = Heat::TestThreads.new
+      @recording = Mutex.new
 
       @timer =    Heat::Timer.new
       @results =  Heat::Results.new
@@ -80,15 +81,15 @@ module Minitest
     # Records a result, and then stops the run if it failed and Rails' `--fail-fast` is on.
     #
     # Minitest and Rails stop when a result raises an interrupt. In one of Minitest's parallel threads
-    # it would leave Minitest unable to report, so those end quietly after their test instead.
+    # it would leave Minitest unable to report, so those end quietly before their next test instead.
     def record(result)
       # Other threads can still be finishing tests when an early stop prints the report
-      synchronize { record_issue(result) unless @reported }
-      stop = stop_after?(result)
-      @test_threads.stop if stop
+      @recording.synchronize { record_issue(result) unless @reported }
       @test_threads.test_finished
+      return unless stop_after?(result)
 
-      raise Interrupt if stop
+      @test_threads.stop
+      raise Interrupt unless @test_threads.parallel?
     end
 
     # Records the data from a result.
@@ -153,7 +154,7 @@ module Minitest
 
       without_interruptions do
         # Waits for a result that's still being recorded
-        synchronize do
+        @recording.synchronize do
           @unfinished = true
           print_notice 'The run ended before every test finished.'
           report
@@ -167,7 +168,9 @@ module Minitest
     def json_output? = options[:heat_json]
 
     # Did this run pass?
-    def passed? = !@recording_error && !results.problems? && !empty_filtered_run?
+    #
+    # Before 5.26, Minitest relies on this alone to decide whether an interrupted run passed.
+    def passed? = !(@reported && interrupted?) && !@recording_error && !results.problems? && !empty_filtered_run?
 
     private
 
@@ -192,8 +195,8 @@ module Minitest
     # Minitest's `-Werror` makes `warn` raise, which would lose the report
     def print_notice(message) = $stderr.puts(message) # rubocop:disable Style/StderrPuts
 
-    # Minitest doesn't record the test it was running when it was interrupted. That can't be part of
-    # `passed?` because Minitest also asks that while a test is running, when someone presses Ctrl-T.
+    # Minitest doesn't record the test it was running when it was interrupted. Before the report,
+    # `passed?` can't count that, because Minitest also asks it mid-test when someone presses Ctrl-T.
     def interrupted? = @unfinished || @test_threads.running_a_test?
 
     def verbose? = options[:verbose] && !json_output?
@@ -242,7 +245,7 @@ module Minitest
     def json_results
       {
         version: '1.0',
-        status: passed? && !interrupted? ? 'passed' : 'failed',
+        status: passed? ? 'passed' : 'failed',
         timestamp: Time.now.iso8601,
         seed: options[:seed],
         statistics: results.statistics,

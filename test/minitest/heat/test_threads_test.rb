@@ -17,61 +17,41 @@ class Minitest::Heat::TestThreadsTest < Minitest::Test
     refute_predicate @test_threads, :running_a_test?
   end
 
-  def test_ends_other_parallel_threads_after_their_test
-    thread = in_thread_during_a_test(parallel: true) { @test_threads.stop }
+  def test_a_parallel_thread_ends_before_its_next_test_once_the_run_stops
+    thread = run_two_tests(parallel: true)
 
-    refute thread[:continued]
+    assert thread[:finished_first]
+    refute thread[:started_second]
     refute_predicate @test_threads, :running_a_test?
   end
 
-  def test_ends_a_parallel_thread_before_its_first_test
-    @test_threads.stop
-    thread = Thread.new do
-      Thread.current.abort_on_exception = true
-      @test_threads.test_started
-      Thread.current[:continued] = true
-    end
-    thread.join
+  def test_other_threads_carry_on
+    thread = run_two_tests(parallel: false)
 
-    refute thread[:continued]
+    assert thread[:started_second]
   end
 
-  def test_never_ends_the_main_thread
+  def test_the_main_thread_is_never_parallel
     abort_on_exception = Thread.main.abort_on_exception
     Thread.main.abort_on_exception = true
-    @test_threads.test_started
-    @test_threads.stop
-    @test_threads.test_finished
 
-    assert_predicate Thread.main, :alive?
+    refute_predicate @test_threads, :parallel?
   ensure
     Thread.main.abort_on_exception = abort_on_exception
   end
 
-  def test_leaves_threads_that_minitest_did_not_start
-    thread = in_thread_during_a_test(parallel: false) { @test_threads.stop }
-
-    assert thread[:continued]
-  end
-
   private
 
-  # Yields while the thread is partway through a test, then waits for the thread to end
-  def in_thread_during_a_test(parallel:)
-    started = Queue.new
-    finish = Queue.new
-    thread = Thread.new do
+  # Stops the run while a thread is partway through the first test
+  def run_two_tests(parallel:)
+    Thread.new do
       Thread.current.abort_on_exception = parallel
       @test_threads.test_started
-      started << true
-      finish.pop
+      @test_threads.stop
       @test_threads.test_finished
-      Thread.current[:continued] = true
-    end
-
-    started.pop
-    yield
-    finish << true
-    thread.join
+      Thread.current[:finished_first] = true
+      @test_threads.test_started
+      Thread.current[:started_second] = true
+    end.join
   end
 end

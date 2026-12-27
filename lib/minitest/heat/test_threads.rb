@@ -9,25 +9,20 @@ module Minitest
     class TestThreads
       def initialize
         @running_a_test = Set.new
-        @parallel = Set.new
         @stopping = false
       end
 
-      # The current thread is about to run a test. A parallel thread ends here instead when the run is
-      #   stopping. Minitest runs every other test before the parallel ones, so none of those are left.
+      # The current thread is about to run a test. If the run is stopping, a parallel thread ends here
+      #   instead. No other tests are left then, because Minitest runs the parallel ones last.
       def test_started
-        current = Thread.current
-        # Minitest sets this on its parallel threads
-        @parallel << current if current.abort_on_exception && current != Thread.main
-        end_if_stopping(current)
-        @running_a_test << current
+        Thread.exit if @stopping && parallel?
+
+        @running_a_test << Thread.current
       end
 
-      # The current thread finished its test. A parallel thread ends here when the run is stopping.
+      # The current thread finished its test
       def test_finished
-        current = Thread.current
-        @running_a_test.delete(current)
-        end_if_stopping(current)
+        @running_a_test.delete(Thread.current)
       end
 
       # Each test starts and finishes in the same thread, though its name can change in between
@@ -35,16 +30,15 @@ module Minitest
       # @return [Boolean] true if a test started and hasn't finished
       def running_a_test? = @running_a_test.any?
 
-      # From now on, each parallel thread ends after its current test
+      # From now on, each parallel thread ends before its next test
       def stop
         @stopping = true
       end
 
-      private
-
-      def end_if_stopping(thread)
-        thread.exit if @stopping && @parallel.include?(thread)
-      end
+      # Minitest sets `abort_on_exception` on its parallel threads
+      #
+      # @return [Boolean] true if the current thread is one of them
+      def parallel? = Thread.current.abort_on_exception && Thread.current != Thread.main
     end
   end
 end
