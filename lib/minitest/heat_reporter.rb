@@ -130,6 +130,7 @@ module Minitest
     def report
       @reported = true
       timer.stop!
+      @test_threads.replace_executor
       print_notice "Nothing ran for filter: #{test_filter}" if empty_filtered_run?
 
       if json_output?
