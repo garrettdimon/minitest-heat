@@ -176,10 +176,8 @@ module Minitest
 
       private
 
-      def within?(directory) = inside?(path, directory)
-
-      # Compares whole folder names, so `/work/app-client` isn't inside `/work/app`
-      def inside?(folder, directory) = "#{folder}/".start_with?("#{directory.chomp('/')}/")
+      # Compares whole folder names, so `/work/app-client` isn't within `/work/app`
+      def within?(directory, folder: path) = "#{folder}/".start_with?("#{directory.chomp('/')}/")
 
       def project_root_dir = Heat.project_root
 
@@ -189,7 +187,7 @@ module Minitest
         gem_homes = defined?(Gem.path) ? Gem.path.map { |path| Heat.utf8(path) } : [] # RubyGems can be off
         installed = gem_homes.flat_map { |home| [File.join(home, 'gems'), File.join(home, 'bundler', 'gems')] }
 
-        [File.join(project_root_dir, 'vendor', 'bundle'), *installed].select { |folder| inside?(folder, project_root_dir) }
+        [File.join(project_root_dir, 'vendor', 'bundle'), *installed].select { |folder| within?(project_root_dir, folder: folder) }
       end
 
       def seconds_ago = (Time.now - mtime).to_i
