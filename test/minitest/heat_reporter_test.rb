@@ -149,6 +149,20 @@ class Minitest::HeatReporterTest < Minitest::Test
     refute reporter.passed?
   end
 
+  # Rails passes it to a parallel process, which adds its own backtrace and ends by printing it
+  def test_fail_fast_interrupts_without_a_backtrace
+    reporter = Minitest::HeatReporter.new(@io, fail_fast: true).tap(&:start)
+    interrupt = begin
+      reporter.record(failed_result('test_first'))
+    rescue Interrupt => e
+      e
+    end
+    interrupt.set_backtrace(caller)
+
+    assert_equal 1, interrupt.full_message(highlight: false).lines.size
+    assert_includes interrupt.full_message, 'Stopped after a failure'
+  end
+
   # An interrupt would keep any later reporter from getting the result
   def test_fail_fast_ends_a_parallel_thread_before_its_next_test
     reporter = Minitest::HeatReporter.new(@io, fail_fast: true).tap(&:start)

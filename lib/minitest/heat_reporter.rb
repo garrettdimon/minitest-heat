@@ -29,6 +29,15 @@ module Minitest
   # Pulls from minitest-color as well:
   #   https://github.com/teoljungberg/minitest-color/blob/master/lib/minitest/color_plugin.rb
   class HeatReporter < AbstractReporter
+    # Stops the run after a failure with Rails' `--fail-fast`. When Rails runs tests in parallel
+    # processes, it raises this again in each one that fails, and Ruby prints it as the process ends.
+    # Without a backtrace, that's one line instead of a page for each failure.
+    class FailFast < Interrupt
+      def initialize(message = 'Stopped after a failure') = super
+
+      def backtrace = []
+    end
+
     attr_reader :output,
                 :options,
                 :timer,
@@ -89,7 +98,7 @@ module Minitest
       return unless stop_after?(result)
 
       @test_threads.stop
-      raise Interrupt unless @test_threads.parallel?
+      raise FailFast unless @test_threads.parallel?
     end
 
     # Records the data from a result.
