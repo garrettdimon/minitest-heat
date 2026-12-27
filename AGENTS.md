@@ -30,7 +30,8 @@ with `FORCE_EXCEPTIONS`, `FORCE_FAILURES`, `FORCE_SKIPS` or `FORCE_SLOWS`.
   (`:error`, `:broken` for errors in test files, `:failure`, `:skipped`, `:painful`,
   `:slow`, `:success`); `Results` aggregates issues; `Map` and `Hit` weight file
   locations by severity; `Locations`, `Location` and `Backtrace` separate project code
-  from gems; `Timer` and `Source` supply timing and source context.
+  from gems; `Timer` and `Source` supply timing and source context; `TestThreads`
+  ends parallel threads when a run stops early.
 - `lib/minitest/heat/output/` renders the terminal display: markers, issues, source
   code, backtraces, the map and the summary.
 

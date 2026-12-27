@@ -41,10 +41,8 @@ module Minitest
       @recording_error = false
       @reported = false
       @started = false
-      @stopping = false
       @unfinished = false
-      @threads_running_tests = Set.new
-      @parallel_threads = Set.new
+      @test_threads = Heat::TestThreads.new
 
       @timer =    Heat::Timer.new
       @results =  Heat::Results.new
@@ -73,9 +71,7 @@ module Minitest
     # About to start running a test. With `--verbose`, its name shows right away so it's clear which
     # test is running when one hangs.
     def prerecord(klass, name)
-      @parallel_threads << Thread.current if Thread.current.abort_on_exception
-      end_thread_after_stop
-      @threads_running_tests << Thread.current
+      @test_threads.test_started
       return unless verbose?
 
       @announced = [Heat.utf8(klass.name), Heat.utf8(name)]
@@ -89,8 +85,7 @@ module Minitest
     def record(result)
       # Other threads can still be finishing tests when an early stop prints the report
       record_issue(result) unless @reported
-      @threads_running_tests.delete(Thread.current)
-      end_thread_after_stop
+      @test_threads.test_finished
       return if @reported
 
       stop_run if options[:fail_fast] && result.time && problem?(result)
@@ -152,7 +147,7 @@ module Minitest
       return if @reported || !@started
 
       @unfinished = true
-      stop_other_threads
+      @test_threads.stop_others
       report
     end
 
@@ -168,9 +163,7 @@ module Minitest
 
     # Minitest doesn't record the test it was running when it was interrupted. That can't be part of
     # `passed?` because Minitest also asks that while a test is running, when someone presses Ctrl-T.
-    #
-    # Each test is announced and recorded in the same thread. Its name can change in between.
-    def interrupted? = @unfinished || @threads_running_tests.any?
+    def interrupted? = @unfinished || @test_threads.running_a_test?
 
     def verbose? = options[:verbose] && !json_output?
 
@@ -197,20 +190,8 @@ module Minitest
     # Minitest handles an interrupt by reporting on the tests that ran. When the interrupt comes from
     # a thread running tests in parallel, Minitest may not be able to, and `report_unfinished_run` does.
     def stop_run
-      stop_other_threads
+      @test_threads.stop_others
       raise Interrupt
-    end
-
-    # An exception in one of Minitest's parallel threads also interrupts the main thread, where a
-    # second one would cut off the report. So the others no longer do that, and they end after their
-    # current test. Processes running tests in parallel don't have this problem.
-    def stop_other_threads
-      @stopping = true
-      (@parallel_threads.to_a - [Thread.current]).each { |thread| thread.abort_on_exception = false }
-    end
-
-    def end_thread_after_stop
-      Thread.exit if @stopping && @parallel_threads.include?(Thread.current)
     end
 
     # The command that runs Rails tests, when they're running. Rails' plugin does the same check
