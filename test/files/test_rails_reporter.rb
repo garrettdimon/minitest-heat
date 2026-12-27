@@ -32,6 +32,15 @@ module Minitest
   extensions.unshift('stand_in')
 end
 
+# Gives other threads time to fail once the run is stopping
+module SlowReport
+  def report
+    sleep 0.1
+    super
+  end
+end
+Minitest::HeatReporter.prepend(SlowReport) if ENV['HEAT_TEST_THREADS']
+
 # Run only in a subprocess, with the scenarios selected by --name.
 class RailsReporterTest < Minitest::Test
   # An exception whose message raises can't be recorded
@@ -44,6 +53,15 @@ class RailsReporterTest < Minitest::Test
   # Minitest 6 renamed `test_order`
   def self.run_order = :sorted
   def self.test_order = run_order
+
+  # Stands in for a database connection problem that ends a thread, not just its test
+  def run
+    return super unless ENV['HEAT_TEST_CRASHES'] && name.match?(/together_[1-7]/)
+
+    sleep 0.1
+    super
+    raise 'thread crashed'
+  end
 
   # Gives Minitest time to hand out every test and wait for the threads
   def setup
@@ -63,5 +81,24 @@ class RailsReporterTest < Minitest::Test
   def test_2_skip_then_assertion = skip('not ready')
   def test_2_skip_then_error = skip('not ready')
   def test_2_unprintable = raise(UnprintableError)
+  def test_2_exit = exit(0)
+  def test_2_fork = Process.wait(fork { Minitest.allow_fork = true })
+  def test_2_terminated = Process.kill('TERM', Process.pid) && sleep(5)
   def test_3_last = assert(true)
+
+  # End the run one after another in different threads, so some do while the report is starting
+  4.times do |number|
+    define_method("test_2_exits_#{number}") do
+      sleep(number * 0.04)
+      exit(0)
+    end
+  end
+
+  # Fail one after another in different threads, so some fail while the report is starting
+  8.times do |number|
+    define_method("test_2_together_#{number}") do
+      sleep(number * 0.02)
+      flunk("together #{number}")
+    end
+  end
 end

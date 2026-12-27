@@ -73,12 +73,13 @@ class Minitest::Heat::OutputTest < Minitest::Test
   end
 
   def test_heat_map_outputs_map
-    map = ::Minitest::Heat::Map.new
-    map.add(@test_filename, 1, :failure, backtrace: [])
+    results = ::Minitest::Heat::Results.new
+    results.record(build_issue(passed: false))
 
-    @output.heat_map(map)
+    @output.heat_map(results)
 
-    refute_empty @stream.string
+    assert_includes @stream.string, results.issues.first.locations.most_relevant.filename
+    refute_includes @stream.string, 'Sorry'
   end
 
   def test_issue_details_handles_failure
@@ -124,14 +125,16 @@ class Minitest::Heat::OutputTest < Minitest::Test
   end
 
   def test_issues_list_respects_issue_priority
-    results = ::Minitest::Heat::Results.new
-    results.record(build_issue(passed: false))
-    results.record(build_issue(error: true, backtrace: @source_backtrace))
+    slow = build_issue(passed: true, execution_time: Minitest::Heat.configuration.slow_threshold)
+    skip = build_issue(skipped: true)
+    failure = build_issue
+    broken = build_issue(error: true, backtrace: @source_backtrace.last(1))
+    error = build_issue(error: true, backtrace: @source_backtrace)
 
-    @output.issues_list(results)
-
-    # Both issues should be output
-    assert @stream.string.length > 10
+    # Issues print from least to most critical, so the most critical is closest to the prompt
+    assert_equal ['Failure', 'Broken Test', 'Error'], headings_for(slow, skip, error, broken, failure)
+    assert_equal ['Skipped'], headings_for(slow, skip)
+    assert_equal ['Passed but Slow'], headings_for(slow)
   end
 
   def test_compact_summary_handles_exception_gracefully
@@ -141,5 +144,17 @@ class Minitest::Heat::OutputTest < Minitest::Test
     @output.compact_summary(results, nil)
 
     assert_includes @stream.string, 'Minitest Heat'
+  end
+
+  private
+
+  # The heading of each issue in the order they print
+  def headings_for(*issues)
+    results = ::Minitest::Heat::Results.new
+    issues.each { |issue| results.record(issue) }
+    stream = StringIO.new
+    ::Minitest::Heat::Output.new(stream).issues_list(results)
+
+    stream.string.scan(/^(.+?) · Method/).flatten
   end
 end
