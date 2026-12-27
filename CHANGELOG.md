@@ -27,7 +27,7 @@ Crash output now starts with your code instead of the full backtrace, and failur
 ### Fixed
 - A test that fails more than once, such as in an assertion and then in `teardown`, shows every failure.
 - `--fail-fast` works in Rails, and its report includes the failure that stopped the run.
-- When a run ends early, such as when a test calls `exit` or CI stops the job, Heat reports the tests that ran.
+- When a run ends early, such as when a test calls `exit` or CI stops the job, Heat reports the tests that ran and the run fails. Some of these runs used to pass.
 - JSON says `failed` for an interrupted run instead of `passed`.
 - Failures show the right file and line after a test changes folders, and in `*_spec.rb` files.
 
