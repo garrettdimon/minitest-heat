@@ -40,7 +40,6 @@ module Minitest
       @options = options
       @recording_error = false
       @reported = false
-      @started = false
       @unfinished = false
       @test_threads = Heat::TestThreads.new
 
@@ -56,7 +55,7 @@ module Minitest
 
     # Starts reporting on the run.
     def start
-      @started = true
+      @process_id = Process.pid
       @remembered_project_root = Heat.remember_project_root
       timer.start!
 
@@ -143,9 +142,12 @@ module Minitest
 
     # Reports on the tests that ran when something ended the run before Minitest asked for the report,
     # such as a test that calls `exit`, a CI job being stopped, or a crash in a thread running tests.
+    #
+    # A process that a test forked can get here too, but only the one that started the run reports.
     def report_unfinished_run
-      return if @reported || !@started
+      return if @reported || @process_id != Process.pid
 
+      warn 'The run ended before every test finished.'
       @unfinished = true
       @test_threads.stop_others
       report

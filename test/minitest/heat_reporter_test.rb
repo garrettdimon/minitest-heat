@@ -150,6 +150,39 @@ class Minitest::HeatReporterTest < Minitest::Test
   end
 
   # A test's result always arrives, unless the run was interrupted
+  def test_fail_fast_keeps_other_threads_from_interrupting_the_report
+    reporter = Minitest::HeatReporter.new(@io, fail_fast: true).tap(&:start)
+    announced = Queue.new
+    thread = Thread.new do
+      Thread.current.abort_on_exception = true
+      reporter.prerecord(self.class, 'test_other')
+      announced << true
+      sleep
+    end
+    announced.pop
+    failed = build_result('test_failed', time: 0.0)
+    failed.failures << Minitest::Assertion.new('failed')
+
+    assert_raises(Interrupt) { reporter.record(failed) }
+    refute thread.abort_on_exception
+  ensure
+    thread&.kill
+  end
+
+  def test_an_unfinished_run_is_reported_once_as_failed
+    reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
+    _, stderr = capture_io { 2.times { reporter.report_unfinished_run } }
+
+    assert_equal 'failed', JSON.parse(@io.string).fetch('status')
+    assert_equal "The run ended before every test finished.\n", stderr
+  end
+
+  def test_a_run_that_never_started_is_not_reported
+    @reporter.report_unfinished_run
+
+    assert_empty @io.string
+  end
+
   def test_json_fails_when_an_announced_test_has_no_result
     status = json_status do |reporter|
       run_test(reporter, 'test_first')

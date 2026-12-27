@@ -79,6 +79,7 @@ class RailsReporterTest < Minitest::Test
   def test_2_skip_then_error = skip('not ready')
   def test_2_unprintable = raise(UnprintableError)
   def test_2_exit = exit(0)
+  def test_2_fork = Process.wait(fork { Minitest.allow_fork = true })
   def test_2_terminated = Process.kill('TERM', Process.pid) && sleep(5)
   def test_3_last = assert(true)
 

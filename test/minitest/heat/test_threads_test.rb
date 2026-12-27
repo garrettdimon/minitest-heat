@@ -25,6 +25,18 @@ class Minitest::Heat::TestThreadsTest < Minitest::Test
     refute_predicate @test_threads, :running_a_test?
   end
 
+  def test_ends_a_parallel_thread_before_its_first_test
+    @test_threads.stop_others
+    thread = Thread.new do
+      Thread.current.abort_on_exception = true
+      @test_threads.test_started
+      Thread.current[:continued] = true
+    end
+    thread.join
+
+    refute thread[:continued]
+  end
+
   def test_leaves_threads_that_minitest_did_not_start
     thread = in_thread_during_a_test(parallel: false) { @test_threads.stop_others }
 

@@ -79,6 +79,12 @@ class Minitest::HeatRailsTest < Minitest::Test
     end
   end
 
+  def test_only_the_process_that_started_the_run_reports
+    stdout, = run_fixture('fork', '--heat-json')
+
+    assert_equal 3, JSON.parse(stdout).fetch('statistics').fetch('total')
+  end
+
   def test_only_test_ending_the_run_is_not_called_an_empty_filter
     _, stderr, status = run_child(FIXTURE, '--name', 'test_2_exit')
 
