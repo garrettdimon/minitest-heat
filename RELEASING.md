@@ -175,6 +175,7 @@ This builds the gem, displays its contents and size, then cleans up.
    - `Test (Ruby 3.3)`
    - `Test (Ruby 3.4)`
    - `Test (Ruby 4.0)`
+   - `Test (Ruby 4.1)`
    - `Changelog`
    - `Version`
 
