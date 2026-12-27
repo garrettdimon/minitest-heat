@@ -132,8 +132,8 @@ module Minitest
 
       # Determines if the file belongs to a gem that's installed inside the project.
       #
-      # @return [Boolean] true if it's in `vendor/bundle` or another gem folder within the project
-      def bundled_file? = within?("#{project_root_dir}/vendor/bundle") || project_gem_folders.any? { |folder| within?(folder) }
+      # @return [Boolean] true if the file is in one of the project's gem folders
+      def bundled_file? = project_gem_folders.any? { |folder| within?(folder) }
 
       # Determines if the file is in the project `bin` directory. With binstub'd gems, they'll
       #   appear to be source code because the code is located in the project directory. This helps
@@ -176,18 +176,20 @@ module Minitest
 
       private
 
-      # Compares whole folder names, so `/work/app-client` isn't within `/work/app`
-      def within?(directory) = "#{path}/".start_with?("#{directory.chomp('/')}/")
+      def within?(directory) = inside?(path, directory)
+
+      # Compares whole folder names, so `/work/app-client` isn't inside `/work/app`
+      def inside?(folder, directory) = "#{folder}/".start_with?("#{directory.chomp('/')}/")
 
       def project_root_dir = Heat.project_root
 
-      # Where RubyGems and Bundler install gems within the project, such as when Bundler's path is
-      #   `.bundle`. Gems loaded from the project's own folders aren't in these.
+      # Where gems are installed inside the project: `vendor/bundle`, and wherever RubyGems and Bundler
+      #   say, such as `.bundle`. A gem that's loaded from the project's own code isn't in these.
       def project_gem_folders
-        return [] unless defined?(Gem.path) # RubyGems can be off
+        gem_homes = defined?(Gem.path) ? Gem.path.map { |path| Heat.utf8(path) } : [] # RubyGems can be off
+        installed = gem_homes.flat_map { |home| [File.join(home, 'gems'), File.join(home, 'bundler', 'gems')] }
 
-        folders = Gem.path.flat_map { |path| [File.join(path, 'gems'), File.join(path, 'bundler', 'gems')] }
-        folders.map { |folder| Heat.utf8(folder) }.select { |folder| folder.start_with?("#{project_root_dir.chomp('/')}/") }
+        [File.join(project_root_dir, 'vendor', 'bundle'), *installed].select { |folder| inside?(folder, project_root_dir) }
       end
 
       def seconds_ago = (Time.now - mtime).to_i
