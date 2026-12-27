@@ -2,8 +2,14 @@
 
 ## [2.3.1] - 2026-12-27
 
+Failures now point to your code when gems are installed inside the project, and Ruby 4.1 is officially supported.
+
+### Added
+- Ruby 4.1 is officially supported, along with 3.2 to 4.0.
+- The README explains how to read `--heat-json` output when a failing Rails system test prints its screenshot path first.
+
 ### Fixed
-- Failures point to your code when gems are installed inside the project, such as in `.bundle`.
+- When gems are installed inside the project, such as in `.bundle`, the heat map, JSON and crash output point to your code.
 
 ## [2.3.0] - 2026-12-27
 
