@@ -36,18 +36,22 @@ class Minitest::Heat::TestThreadsTest < Minitest::Test
     refute thread[:continued]
   end
 
-  def test_kill_ends_parallel_threads_during_their_test
+  def test_kill_ends_parallel_threads_even_when_their_cleanup_fails
     started = Queue.new
     thread = Thread.new do
       Thread.current.abort_on_exception = true
+      Thread.current.report_on_exception = false
       @test_threads.test_started
       started << true
       sleep
+    ensure
+      raise 'cleanup failed'
     end
     started.pop
     @test_threads.kill
 
-    assert thread.join(5)
+    assert_raises(RuntimeError) { thread.join(5) }
+    refute thread.abort_on_exception
   end
 
   def test_leaves_threads_that_minitest_did_not_start

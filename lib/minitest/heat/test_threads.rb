@@ -40,10 +40,14 @@ module Minitest
         @stopping = true
       end
 
-      # Ends each parallel thread right away, partway through its test
+      # Ends each parallel thread right away, partway through its test. The test's cleanup still runs,
+      #   and an exception in it no longer reaches the main thread.
       def kill
         stop
-        @parallel.to_a.each(&:kill)
+        @parallel.to_a.each do |thread|
+          thread.abort_on_exception = false
+          thread.kill
+        end
       end
 
       private
