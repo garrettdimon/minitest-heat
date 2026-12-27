@@ -154,7 +154,6 @@ module Minitest
       without_interruptions do
         # Waits for a result that's still being recorded
         synchronize do
-          @test_threads.kill
           @unfinished = true
           print_notice 'The run ended before every test finished.'
           report

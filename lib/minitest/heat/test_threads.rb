@@ -2,9 +2,10 @@
 
 module Minitest
   module Heat
-    # Knows which threads are running tests, and ends Minitest's parallel ones when the run stops.
+    # Knows which threads are running tests, and lets Minitest's parallel ones end when the run stops.
     #
-    # Left alone, they take tests from a queue until it's empty.
+    # Left alone, they take tests from a queue until it's empty. Each one ends itself between tests,
+    #   because ending it from outside would run its test's cleanup while Heat is reporting.
     class TestThreads
       def initialize
         @running_a_test = Set.new
@@ -34,15 +35,9 @@ module Minitest
       # @return [Boolean] true if a test started and hasn't finished
       def running_a_test? = @running_a_test.any?
 
-      # Lets each parallel thread finish its current test, and then ends it
+      # From now on, each parallel thread ends after its current test
       def stop
         @stopping = true
-      end
-
-      # Ends each parallel thread right away, partway through its test
-      def kill
-        stop
-        @parallel.to_a.each(&:kill)
       end
 
       private

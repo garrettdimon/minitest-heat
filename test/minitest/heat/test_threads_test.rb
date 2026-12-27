@@ -36,20 +36,6 @@ class Minitest::Heat::TestThreadsTest < Minitest::Test
     refute thread[:continued]
   end
 
-  def test_kill_ends_parallel_threads_during_their_test
-    started = Queue.new
-    thread = Thread.new do
-      Thread.current.abort_on_exception = true
-      @test_threads.test_started
-      started << true
-      sleep
-    end
-    started.pop
-    @test_threads.kill
-
-    assert thread.join(5)
-  end
-
   def test_never_ends_the_main_thread
     abort_on_exception = Thread.main.abort_on_exception
     Thread.main.abort_on_exception = true
@@ -63,7 +49,7 @@ class Minitest::Heat::TestThreadsTest < Minitest::Test
   end
 
   def test_leaves_threads_that_minitest_did_not_start
-    thread = in_thread_during_a_test(parallel: false) { @test_threads.kill }
+    thread = in_thread_during_a_test(parallel: false) { @test_threads.stop }
 
     assert thread[:continued]
   end
