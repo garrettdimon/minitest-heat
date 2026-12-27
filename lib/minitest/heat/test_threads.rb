@@ -35,19 +35,17 @@ module Minitest
       # @return [Boolean] true if a test started and hasn't finished
       def running_a_test? = @running_a_test.any?
 
-      # Lets each parallel thread finish its current test, and then ends it
+      # Lets each parallel thread finish its current test, and then ends it. From here on, an
+      #   exception in one no longer reaches the main thread.
       def stop
         @stopping = true
+        @parallel.to_a.each { |thread| thread.abort_on_exception = false }
       end
 
-      # Ends each parallel thread right away, partway through its test. The test's cleanup still runs,
-      #   and an exception in it no longer reaches the main thread.
+      # Ends each parallel thread right away, partway through its test
       def kill
         stop
-        @parallel.to_a.each do |thread|
-          thread.abort_on_exception = false
-          thread.kill
-        end
+        @parallel.to_a.each(&:kill)
       end
 
       private

@@ -20,6 +20,7 @@ class Minitest::Heat::TestThreadsTest < Minitest::Test
   def test_ends_other_parallel_threads_after_their_test
     thread = in_thread_during_a_test(parallel: true) { @test_threads.stop }
 
+    refute thread.abort_on_exception
     refute thread[:continued]
     refute_predicate @test_threads, :running_a_test?
   end

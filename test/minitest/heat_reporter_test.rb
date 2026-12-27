@@ -173,19 +173,30 @@ class Minitest::HeatReporterTest < Minitest::Test
 
   def test_an_unfinished_run_includes_a_result_still_being_recorded
     reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
-    reading = Queue.new
-    failed = failed_result('test_slow_message')
-    failed.failures.first.define_singleton_method(:message) do
-      reading << true
-      sleep 0.05
-      'failed'
-    end
-    recording = Thread.new { reporter.record(failed) }
-    reading.pop
+    recording = recording_slowly(reporter)
     capture_io { reporter.report_unfinished_run }
     recording.join
 
     assert_equal 1, JSON.parse(@io.string).fetch('statistics').fetch('failures')
+  end
+
+  def test_an_unfinished_run_is_reported_when_a_thread_crashes_during_the_wait
+    reporter = Minitest::HeatReporter.new(@io, heat_json: true).tap(&:start)
+    started = Queue.new
+    crashing = Thread.new do
+      Thread.current.abort_on_exception = true
+      Thread.current.report_on_exception = false
+      reporter.prerecord(self.class, 'test_crashes')
+      started << true
+      sleep 0.02
+      raise 'thread crashed'
+    end
+    started.pop
+    recording_slowly(reporter)
+    capture_io { reporter.report_unfinished_run }
+
+    assert_equal 'failed', JSON.parse(@io.string).fetch('status')
+    assert_raises(RuntimeError) { crashing.join }
   end
 
   # As Minitest's `-Werror` option does
@@ -296,6 +307,18 @@ class Minitest::HeatReporterTest < Minitest::Test
     result = build_result(name, time: 0.0)
     result.failures << Minitest::Assertion.new('failed')
     result
+  end
+
+  # Returns once another thread is partway through recording a failure
+  def recording_slowly(reporter)
+    reading = Queue.new
+    failed = failed_result('test_slow_message')
+    failed.failures.first.define_singleton_method(:message) do
+      reading << true
+      sleep 0.1
+      'failed'
+    end
+    Thread.new { reporter.record(failed) }.tap { reading.pop }
   end
 
   def unfinished_result

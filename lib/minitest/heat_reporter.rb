@@ -148,6 +148,9 @@ module Minitest
     def report_unfinished_run
       return if @reported || @process_id != Process.pid
 
+      # Before waiting, so a crash in another thread can't interrupt the wait
+      @test_threads.stop
+
       # Waits for a result that's still being recorded
       synchronize do
         @test_threads.kill
